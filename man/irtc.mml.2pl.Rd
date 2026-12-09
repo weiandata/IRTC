@@ -96,6 +96,17 @@ partial credit model reduces to the two-parameter logistic. Switching to
 \code{"GPCM"} therefore does not by itself change the model; only
 \code{ndim} / \code{Q} do.
 }
+\section{Mixed-category GPCM}{
+When GPCM items have different observed maximum scores, estimation uses the
+grid engine, including when \code{method = "streaming"} is requested.
+The reason is recorded in \code{routing}. Person maximum scores sum the
+item maxima for the items each person answered.
+}
+\section{Streaming convergence}{
+The streaming engine defaults to \code{maxiter = 80} and
+\code{conv = 1e-4}. Supply them in \code{control} to set the outer iteration
+limit and the absolute deviance change used for convergence.
+}
 \section{Memory}{
 The grid engine materialises an \code{N} by \code{nodes^ndim} posterior
 matrix. When the prediction exceeds the memory available to the session,

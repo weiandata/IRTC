@@ -13,15 +13,13 @@ Most IRT packages start after your data is already a clean numeric matrix and
 stop at a model object you have to dig results out of. IRTC does those two ends
 for you as well, while leaving the full expert API available underneath.
 
-> **Status:** on CRAN — install with `install.packages("IRTC")`. The API is
-> stable; 1.1.x is backward compatible with 1.0.
+> Install the current CRAN release with `install.packages("IRTC")`. The
+> version badge shows what is available on CRAN.
 >
-> **1.1.2 is a correctness release.** Three of its fixes concern output that
-> was silently wrong in 1.1.1 and earlier: the log-likelihood and information
-> criteria reported by the multidimensional streaming engine, the item
-> parameter table of a multidimensional model, and the option an answer key
-> selected. If you have analyses made with an earlier version, see
-> [NEWS.md](NEWS.md) and run `irtc_audit_scoring()` on any that used `key=`.
+> **1.1.2 is a correctness update.** It fixes streaming fit statistics,
+> GPCM person maximum scores, multidimensional item parameter tables, and
+> answer-key scoring. Mixed-category GPCM fits use the grid engine. See the
+> upgrade guidance in [NEWS.md](NEWS.md).
 
 ## What it looks like
 

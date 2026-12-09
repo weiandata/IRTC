@@ -159,6 +159,11 @@ mod_fast$routing            # which engine and why
 mod_fast$accuracy_report    # measured approximation error (met=TRUE = within tolerance)
 ```
 
+GPCM uses the grid engine when items have different observed maximum scores.
+Check `mod$routing` for the selected engine and its reason. In streaming,
+`control$maxiter` limits outer iterations and `control$conv` sets the absolute
+change in deviance used for convergence.
+
 ---
 
 # 2. Full Function Reference
@@ -357,9 +362,8 @@ estimation, E5xx export/report.
 ### Upgrading to 1.1.2
 
 A production survey analysis (85,035 respondents, 10 dichotomous items, three
-content dimensions, sampling weights) exposed 15 defects, fixed here. Item
-parameters, latent covariances and EAP estimates are unchanged; what moves is
-what gets reported.
+content dimensions, sampling weights) and follow-up comparisons with mirt
+and TAM identified the issues addressed in this release.
 
 Three fixes concern output that was silently wrong:
 
@@ -395,8 +399,10 @@ Other fixes worth knowing about:
   both additive; the item table gains `dimension` and `n_loadings` for
   multidimensional models.
 
-An analysis that uses no weights, no answer key and one dimension is
-bit-for-bit unchanged.
+Regenerate affected person tables and exports to obtain the corrected
+maximum scores. Refit mixed-category GPCM models and streaming models that
+used custom iteration controls. Recompute AIC and BIC comparisons that relied
+on streaming latent regression or multiple-group fits.
 
 ## 2.2 `irtc.mml()` — fixed-slope models (Rasch / PCM / RSM)
 

@@ -2,11 +2,17 @@
 
 Correctness release for the multidimensional streaming estimation path,
 prompted by a production survey analysis (85,035 respondents, 10 dichotomous
-items, three content dimensions, sampling weights). Three of the fixes change
-reported numbers; see "Numerical changes" below. The `irtc()` / `irtc.mml()` /
-`irtc.mml.2pl()` signatures are unchanged and no argument changes meaning.
+items, three content dimensions, sampling weights) and follow-up comparisons
+with mirt and TAM. See "Numerical changes" below before reusing older results.
 
 ## Bug fixes
+
+* Streaming GPCM now reports each person's maximum score from the items they
+  answered. Mixed-category GPCM uses the grid engine to fit only the categories
+  supported by each item.
+* Streaming information criteria now count identified latent regression
+  coefficients and estimated group means and covariances.
+* Streaming now honors `control$maxiter` and `control$conv`.
 
 * The streaming engine no longer crashes the R session when the response
   matrix contains `NA`. The C++ E-step indexed the category probability array
@@ -138,9 +144,10 @@ the same survey:
 
 ## Numerical changes
 
-Item parameters, latent covariances and EAP estimates are unchanged: the
-quadrature weight normalisation cancels out of every posterior quantity. What
-changes is what gets reported.
+Quadrature weight normalization cancels out of posterior quantities.
+Refit mixed-category GPCM models and any streaming models that relied on
+explicit iteration controls. Re-export person scores and recompute
+model comparisons that used the affected results.
 
 * `deviance` / `loglike` and all information criteria from the streaming
   engine shift by the constant described above; the grid engine is unchanged
