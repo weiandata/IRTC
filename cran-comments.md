@@ -40,10 +40,16 @@ in Excel and JSON, latent regression and multiple-group parameter counts,
 mixed-category routing, and iteration controls. The numerical checks use
 mirt 1.48 and TAM 4.3-25 as references.
 
-The current candidate's package check results, PDF manual verification,
-and win-builder R-devel result are recorded in the release issue and
-submission comment. The August 2026 win-builder checks apply to an earlier
-1.1.2 candidate.
+The source candidate was built and checked with R 4.6.2 on macOS arm64.
+`R CMD check --as-cran` reported 0 errors, 0 warnings, and 1 note. The note
+records that local HTML Tidy is too old for validation and V8 is unavailable
+for math rendering. The PDF reference manual built successfully and
+contains zero CJK ideographs. Testthat passed 1,377 assertions.
+
+The same source tarball was sent to win-builder R-devel. The current
+Windows result and the status of the required GitHub checks are tracked
+in [the release issue](https://github.com/weiandata/IRTC/issues/15). The
+August 2026 win-builder checks apply to an earlier candidate.
 
 ## Downstream dependencies
 
