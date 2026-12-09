@@ -10,7 +10,7 @@
 # maxK, resp, CALL supplied by the caller. (between-item structure)
 irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
                                     irtmodel = "2PL", control = list(snodes = 0),
-                                    pid = NULL) {
+                                    pid = NULL, Y = NULL) {
   I <- ncol(resp); N <- nrow(resp); D <- max(dim_of)
   a <- z$a; b <- z$b; Sigma <- z$Sigma
 
@@ -38,15 +38,26 @@ irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
   xsi <- data.frame(xsi = xsi_vec, se.xsi = NA_real_, row.names = xsi_names)
 
   # information criteria
-  npar_item <- I * (1 + (maxK - 1))          # slope + (maxK-1) thresholds per item
-  npar_cov  <- D * (D - 1) / 2               # correlations (unit variances fixed)
-  Npars <- npar_item + npar_cov
+  npar_xsi <- nrow(xsi)
+  npar_cov <- D * (D - 1) / 2
+  npar_beta <- (z$G - 1L) * D
+  if (!is.null(Y)) {
+    # A common latent location is absorbed by the freely estimated thresholds.
+    design <- sqrt(z$pweights) * cbind(1, Y)
+    npar_beta <- (qr(design)$rank - 1L) * D
+  }
+  if (z$group_structure == "full") {
+    # Later groups have free variances unless regression fixes every diagonal.
+    variances <- if (is.null(Y)) D else 0L
+    npar_cov <- npar_cov + (z$G - 1L) * (npar_cov + variances)
+  }
+  Npars <- npar_xsi + I + npar_beta + npar_cov
   dev <- z$deviance; loglike <- -dev / 2
   # A one-row data.frame, exactly like the grid engine's irtc_mml_ic() output, so
   # that generic code reading mod$ic does not have to branch on the engine.
   ic <- data.frame(n = N, deviance = dev, loglike = loglike, logprior = 0,
              logpost = loglike,
-             Nparsxsi = I * (maxK - 1), NparsB = I, Nparsbeta = 0, Nparscov = npar_cov,
+             Nparsxsi = npar_xsi, NparsB = I, Nparsbeta = npar_beta, Nparscov = npar_cov,
              np = Npars, Npars = Npars,
              AIC = dev + 2 * Npars, AIC3 = dev + 3 * Npars,
              BIC = dev + log(N) * Npars, aBIC = dev + log((N + 2) / 24) * Npars,
@@ -64,8 +75,13 @@ irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
   eap_sd <- z$eap_sd; if (is.null(eap_sd)) eap_sd <- matrix(NA_real_, N, D)
   if (is.null(pid) || length(pid) != N) pid <- seq_len(N)
   pweight <- z$pweights; if (is.null(pweight) || length(pweight) != N) pweight <- rep(1, N)
+  scored_resp <- resp
+  if (any(item$N == 0L)) {
+    scored_resp <- resp[, item$N > 0L, drop = FALSE]
+  }
   person <- data.frame(pid = pid, case = seq_len(N), pweight = pweight,
-                       score = rowSums(resp, na.rm = TRUE), max = rowSums(!is.na(resp)))
+                       score = rowSums(resp, na.rm = TRUE),
+                       max = irtc_mml_person_maxscore(scored_resp))
   for (d in 1:D) person[[paste0("EAP.Dim", d)]] <- eap[, d]
   for (d in 1:D) person[[paste0("SD.EAP.Dim", d)]] <- eap_sd[, d]
   EAP.rel <- z$EAP.rel; if (is.null(EAP.rel)) EAP.rel <- rep(NA_real_, D)
@@ -111,7 +127,7 @@ irtc_proto_run_and_build <- function(resp, dim_of, maxK = 2L, Q = 21L,
     }
   }
   obj <- irtc_proto_build_object(z, dim_of, maxK, resp, CALL = CALL,
-                                 irtmodel = irtmodel, control = control, pid = pid)
+                                 irtmodel = irtmodel, control = control, pid = pid, Y = Y)
   obj$a <- z$a                                  # keep engine-natural slopes for checks
   obj$regularization <- z$regularization
   obj$beta <- z$beta; obj$n_eff <- z$n_eff

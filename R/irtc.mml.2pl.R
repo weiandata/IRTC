@@ -97,11 +97,21 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         pattern_count <- nrow(unique(cbind(routing_Y, routing_group)))
     }
 
+    mixed_categories <- simple_structure && irtmodel == "GPCM" &&
+        is.finite(routing_maxK) && routing_maxK > 2L &&
+        !all(vapply(seq_len(routing_items), function(item) {
+            any(resp[, item] == routing_maxK - 1L, na.rm = TRUE)
+        }, logical(1L)))
+    routing_method <- if (mixed_categories) "grid" else method
     grid_routing <- irtc_route_decide(
-        method, routing_people, routing_items, routing_dimensions,
+        routing_method, routing_people, routing_items, routing_dimensions,
         routing_nodes, routing_maxK, simple_structure, has_covariates,
         n_patterns=pattern_count
     )
+    if (mixed_categories && method != "grid") {
+        grid_routing$reason <- "item maximum scores differ -> grid"
+        grid_routing$fell_back <- TRUE
+    }
 
     if (grid_routing$engine == "streaming") {
         if (!is.null(Y) && anyNA(Y)) {
@@ -131,9 +141,13 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             }
         }
 
+        if (is.null(control$maxiter)) {
+            con$maxiter <- 80L
+        }
         result <- irtc_proto_run_and_build(
             resp, dimension_of_item, maxK=routing_maxK, Q=routing_nodes,
             nodes=con$nodes, irtmodel=irtmodel, n_threads=con$n_threads,
+            maxiter=con$maxiter, conv=con$conv,
             squarem=TRUE, adaptive=FALSE, fast=isTRUE(con$fast),
             mass_budget=if (is.null(con$mass_budget)) 1e-3 else con$mass_budget,
             burnin=if (is.null(con$burnin)) 3L else con$burnin,
@@ -161,7 +175,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
 
     irtc_grid_memory_guard(
         N=routing_people, nnodes=routing_nodes^routing_dimensions,
-        D=routing_dimensions, streaming_possible=simple_structure
+        D=routing_dimensions, streaming_possible=simple_structure && !mixed_categories
     )
 
     if (progress) {

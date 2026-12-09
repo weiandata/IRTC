@@ -1,6 +1,21 @@
 # IRTC Release Status
 
-## 1.1.2 (verified 2026-08-27, not yet submitted)
+## 1.1.2 release candidate (2026-12-09)
+
+CRAN lists 1.1.1 as the current published version. The 1.1.2 candidate includes
+the follow-up streaming audit fixes. Person maximum scores use the items each
+person answered. Streaming information criteria count identified latent
+regression effects and estimated group means and covariances. Mixed-category
+GPCM fits use grid, and streaming applies its iteration and convergence controls.
+
+Seven deterministic regression cases cover the changes, with comparisons
+against mirt 1.48 and TAM 4.3-25. The submission checklist calls for a fresh
+source-package check, win-builder R-devel on the candidate tarball, and
+reviewed green CI on the default branch. See
+[the release issue](https://github.com/weiandata/IRTC/issues/15) for the current
+review and submission state.
+
+### August 2026 verification of the earlier 1.1.2 build
 
 Correctness release for the multidimensional streaming estimation path and
 the weighted-statistics chain, prompted by a production survey analysis
@@ -95,8 +110,7 @@ predecessor it never passes `--no-manual`, and it asserts that the built
 manual is free of CJK characters, so the failure mode described in the 1.1.0
 entry below cannot recur silently.
 
-Verification is complete. The tarball at
-`IRTC_1.1.2.tar.gz` (built from `git archive HEAD`) is ready to submit.
+The August checks above apply to that earlier source tarball.
 
 ## 1.1.1 (verified 2026-07-17, accepted by CRAN 2026-07)
 

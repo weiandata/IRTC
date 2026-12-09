@@ -5,24 +5,22 @@ All notable changes to this repository are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
-
-### Added
-
-- Add future changes here before release.
-
-## [1.1.2] - 2026-08-27
+## [1.1.2] - 2026-12-09
 
 Correctness release for the multidimensional streaming estimation path,
 prompted by a production survey analysis (85,035 respondents, 10 dichotomous
-items, three content dimensions, sampling weights). Item parameters, latent
-covariances and EAP estimates are unchanged; reported fit measures and the
-weighted classical statistics move. See `NEWS.md` for the user-facing detail
+items, three content dimensions, sampling weights) and follow-up model
+comparisons with mirt and TAM. See `NEWS.md` for the user-facing detail
 and `docs/internal/1.1.2-field-report-disposition-zh.md` for the
 finding-by-finding disposition.
 
 ### Fixed
 
+- Report correct person maximum scores for streaming GPCM and route
+  mixed-category GPCM to grid.
+- Include identified latent effects and free group covariances in streaming
+  information criteria.
+- Apply the requested iteration limit and convergence tolerance in streaming.
 - Streaming engine: `NA` in the response matrix caused an out-of-bounds read in
   the C++ E-step and a segmentation fault. Missing responses are now handled
   natively, as the grid engine handles them.

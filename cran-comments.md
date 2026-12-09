@@ -9,36 +9,22 @@ sampling weights), and further defects found by validating the whole
 pipeline against that survey's raw SPSS source file. Full user-facing
 account in NEWS.md.
 
-### Backward compatibility
+### User-visible changes
 
-No user code needs to change. Function signatures gain arguments only, all
-with defaults that reproduce the previous behaviour where the previous
-behaviour was correct; the machine-readable schemas advance additively
-(`irtc_results()` 1.1 -> 1.2, the Excel linking workbook 1.0 -> 1.1) with no
-existing column renamed or redefined. One new function is exported
-(`irtc_audit_scoring()`).
-
-### Reported numbers do change, deliberately
-
-We state this explicitly rather than leave it to be discovered:
-
-* The marginal log-likelihood, deviance and all information criteria
-  reported by the streaming estimation engine were offset by a constant
-  `n * ndim * log(1 / h)` (the quadrature weights were a normal density
-  rather than probability mass, so they summed to about `h^-ndim` instead
-  of one). They are now correct and comparable across engines,
-  dimensionalities and node settings. Item parameters, latent covariances
-  and EAP estimates are unchanged, because posterior quantities are
-  invariant to that rescaling.
-* Where case weights are supplied, the classical item statistics, item fit,
-  quality ratings and the norm-referenced person columns are now computed on
-  the weighted sample, as the IRT parameters already were. Constant weights
-  reproduce the previous unweighted values exactly.
-* An answer key is now applied in the category coding of the user's own data
-  file. Previously it was matched against the internally renumbered
-  categories, so a key could select the wrong option without warning.
-  `irtc_audit_scoring()` lets users check an archived analysis without
-  re-running it.
+* The streaming engine normalizes quadrature mass, producing comparable
+  marginal likelihoods across engines and node settings. Information
+  criteria count identified latent regression effects and estimated group
+  means and covariances.
+* Person maximum scores sum the observed maxima of the items answered.
+  Mixed-category GPCM fits use grid. Streaming applies the requested
+  iteration limit and convergence tolerance.
+* Case weights are used for the classical item statistics, item fit,
+  quality ratings, and norm-referenced person scores.
+* Answer keys use the category coding of the input file. The new
+  `irtc_audit_scoring()` function checks archived analyses for the
+  previous scoring error.
+* Existing calls and output field names are supported. The results and
+  linking-workbook schemas gain fields for multidimensional item tables.
 
 ### Memory-safety fix
 
@@ -47,41 +33,27 @@ raw response code, so `NA_INTEGER` produced an out-of-bounds read and a
 segmentation fault. Missing responses are now handled natively in that
 kernel, and the index is bounds-checked.
 
-## R CMD check results
+## Release candidate validation
 
-0 errors | 0 warnings | 0 notes
+The seven added streaming regression cases cover person maximum scores
+in Excel and JSON, latent regression and multiple-group parameter counts,
+mixed-category routing, and iteration controls. The numerical checks use
+mirt 1.48 and TAM 4.3-25 as references.
 
-Checked with the PDF manual built (not `--no-manual`):
-`checking PDF version of manual ... OK`. The generated manual contains no
-CJK characters; the Rd sources reaching LaTeX remain ASCII, as arranged for
-1.1.1 via the `\zh` macro in `man/macros/irtc.Rd`.
+The source candidate was built and checked with R 4.6.2 on macOS arm64.
+`R CMD check --as-cran` reported 0 errors, 0 warnings, and 1 note. The note
+records that local HTML Tidy is too old for validation and V8 is unavailable
+for math rendering. The PDF reference manual built successfully and
+contains zero CJK ideographs. Testthat passed 1,377 assertions.
 
-The only note produced locally is a limitation of this machine's toolchain,
-not of the package: HTML Tidy is too old for HTML validation and package
-'V8' is unavailable for math rendering, so both sub-checks are skipped.
-
-## Test environments
-
-* Local: macOS Tahoe 26.5.1, R 4.6.0 (aarch64-apple-darwin23) --
-  `R CMD check --as-cran` with the PDF manual built
-* win-builder, R-release: R 4.6.1 (2026-06-24 ucrt), x86_64-w64-mingw32 --
-  Status OK, 0 notes
-* win-builder, R-devel: R Under development (unstable) (2026-08-24 r90445
-  ucrt), x86_64-w64-mingw32 -- Status OK, 0 notes
-* GitHub Actions: R release on macOS, Windows, and Linux
-
-Test suite: 1298 assertions in 340 test blocks across 62 files, 0 failures,
-0 skips. New regression tests cover each defect above, including agreement
-between the two estimation engines, invariance of the reported
-log-likelihood to the node count, the degenerate-covariance case, and the
-weighted statistics reducing exactly to the unweighted ones under constant
-weights.
+The same source tarball was sent to win-builder R-devel. The current
+Windows result and the status of the required GitHub checks are tracked
+in [the release issue](https://github.com/weiandata/IRTC/issues/15). The
+August 2026 win-builder checks apply to an earlier candidate.
 
 ## Downstream dependencies
 
-There are no reverse dependencies on CRAN
-(`tools::package_dependencies("IRTC", reverse = TRUE)` returns none), so
-this update cannot break any dependent package.
+The CRAN listing for IRTC 1.1.1 has no reverse dependencies.
 
 ## Optional dependencies
 
@@ -104,9 +76,8 @@ escape for the LaTeX/PDF manual. Everything reaching LaTeX is ASCII.
 
 Copyright in IRTC is held by WEIAN DATA TECH (Beijing) Co., Ltd. The package is
 distributed under GPL (>= 2), with ownership and external runtime dependency
-boundaries recorded in DESCRIPTION and inst/COPYRIGHTS. MASS is imported;
-all other third-party packages are used conditionally from Suggests. Their
-source code is not bundled in IRTC.
+boundaries recorded in DESCRIPTION and inst/COPYRIGHTS. The dependencies are declared in DESCRIPTION and their source code is
+not bundled in IRTC.
 
 Maintainer: Kunxiang Ma <makunxiang@weiandata.com>
 Company contact: <contact@weiandata.com>
