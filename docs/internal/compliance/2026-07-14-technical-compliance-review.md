@@ -29,7 +29,7 @@ function, project URL, and license family for each dependency.
 
 The review uses these official sources:
 
-- GNU General Public License v2.0: <https://www.gnu.org/licenses/gpl2.html>
+- [GNU General Public License v2.0](../../../LICENSE)
 - GNU licensing FAQ: <https://www.gnu.org/licenses/gpl-faq.en.html>
 - CRAN Repository Policy: <https://cran.r-project.org/web/packages/policies.html>
 - Writing R Extensions: <https://cran.r-project.org/doc/manuals/r-release/R-exts.html>
