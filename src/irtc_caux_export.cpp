@@ -13,6 +13,13 @@
 #include <vector>
 #include <algorithm>
 
+// Keep the registration policy when Rcpp regenerates R_init_IRTC.
+// [[Rcpp::init]]
+void irtc_require_symbols(DllInfo *dll)
+{
+    R_forceSymbols(dll, TRUE);
+}
+
 // Accumulate the product into res[ , l] for node columns [l0, l1).
 static void irtc_calcfx_block(double* res, const double* rii, const int* resp,
         int nresp, int nnodes, int nitems, int ncats,
