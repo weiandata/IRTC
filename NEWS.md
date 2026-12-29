@@ -2,6 +2,8 @@
 
 * Bound streaming conditional prior tables during estimation, pruning,
   scoring and verification. Reuse the covariance factorization per group.
+* Compute grid moments and weighted counts without repeated posterior-sized
+  copies. Recenter near-zero posterior variances before taking square roots.
 
 * Reuse pairwise covariances across Cronbach's alpha and item deletions.
   Each subset retains its own complete-case fallback and rounding.

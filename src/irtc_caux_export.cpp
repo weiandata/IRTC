@@ -46,11 +46,16 @@ SEXP irtc_calcfx(SEXP sFx, SEXP sRprobs, SEXP sRespIndList, SEXP sResp,
 
     SEXP sResult = PROTECT(Rf_allocVector(REALSXP, (R_xlen_t)nresp * nnodes));
     double* res        = REAL(sResult);
-    const double* fxin = REAL(sFx);
     const double* rii  = REAL(sRprobs);
     const int* resp    = INTEGER(sResp);
 
-    for (R_xlen_t j = 0; j < (R_xlen_t)nresp * nnodes; j++) res[j] = fxin[j];
+    // Final likelihoods start at one. Avoid allocating a unit prior in R.
+    const R_xlen_t size = (R_xlen_t)nresp * nnodes;
+    if (Rf_isNull(sFx)) {
+        std::fill(res, res + size, 1.0);
+    } else {
+        std::copy(REAL(sFx), REAL(sFx) + size, res);
+    }
 
     // Extract resp.ind.list pointers on the MAIN thread (no R API in workers).
     std::vector<const int*> ni(nitems);

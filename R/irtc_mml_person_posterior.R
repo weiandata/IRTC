@@ -50,17 +50,13 @@ irtc_mml_person_posterior <- function(pid, nstud, pweights,
     }
 
     SD <- M <- rep(NA, ndim)
-    post <- hwtE
-    person_count <- nrow(post)
+    ## Marginalize over people once, without expanding either the nodes
+    ## or case weights to the size of the posterior.
+    mass <- as.vector(crossprod(pweights, hwt)) / sum(pweights)
     for (dimension in 1L:ndim) {
         dimension_nodes <- theta[, dimension]
-        node_matrix <- matrix(
-            dimension_nodes, nrow=person_count,
-            ncol=length(dimension_nodes), byrow=TRUE
-        )
-        M[dimension] <- sum(node_matrix * post * pweights) / sum(pweights)
-        second_moment <- sum(node_matrix^2 * post * pweights) / sum(pweights)
-        SD[dimension] <- sqrt(second_moment - M[dimension]^2)
+        M[dimension] <- sum(dimension_nodes * mass)
+        SD[dimension] <- sqrt(sum((dimension_nodes - M[dimension])^2 * mass))
     }
 
     list(person=person, EAP.rel=EAP.rel, M_post=M, SD_post=SD)

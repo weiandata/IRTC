@@ -7,10 +7,7 @@
 
 irtc_mml_person_EAP <- function( hwt, theta )
 {
-    person_count <- nrow(hwt)
-    node_count <- ncol(hwt)
-    node_values <- matrix(
-        as.vector(theta), nrow=person_count, ncol=node_count, byrow=TRUE
-    )
-    rowSums(hwt * node_values)
+    ans <- as.vector(hwt %*% as.vector(theta))
+    names(ans) <- rownames(hwt)
+    ans
 }

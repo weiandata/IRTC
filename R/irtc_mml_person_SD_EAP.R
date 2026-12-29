@@ -7,11 +7,14 @@
 
 irtc_mml_person_SD_EAP <- function( hwt, theta, EAP )
 {
-    person_count <- nrow(hwt)
-    node_count <- ncol(hwt)
-    squared_nodes <- matrix(
-        as.vector(theta)^2,
-        nrow=person_count, ncol=node_count, byrow=TRUE
-    )
-    sqrt(rowSums(hwt * squared_nodes) - EAP^2)
+    nodes <- as.vector(theta)
+    second <- irtc_mml_person_EAP(hwt, nodes^2)
+    variance <- second - EAP^2
+    ## Recenter only near cancellation, one row at a time. A point mass
+    ## has SD zero even if the raw moments differ by a rounding unit.
+    small <- which(variance <= sqrt(.Machine$double.eps) * second)
+    for (i in small) {
+        variance[i] <- sum(hwt[i, ] * (nodes - EAP[i])^2)
+    }
+    sqrt(variance)
 }

@@ -18,7 +18,7 @@ irtc_mml_mstep_regression <- function( resp, hwt,  resp.ind,
     itemwt <- NULL
 
     if (snodes == 0) {
-        hwt_colsums <- colSums(hwt*pweights)
+        hwt_colsums <- as.vector(crossprod(pweights, hwt))
         if (!latreg_use) {
             if (!nomiss) {
                 itemwt <- crossprod(hwt, resp.ind * pweightsM)
@@ -53,7 +53,7 @@ irtc_mml_mstep_regression <- function( resp, hwt,  resp.ind,
 
         thetabar <- hwt %*% theta
         sumbeta <- crossprod(Y, thetabar*pweights)
-        sumsig2 <- as.vector(crossprod(colSums(pweights * hwt), theta2))
+        sumsig2 <- as.vector(crossprod(as.vector(crossprod(pweights, hwt)), theta2))
     }
 
     beta <- YYinv %*% sumbeta
