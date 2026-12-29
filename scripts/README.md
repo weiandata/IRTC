@@ -40,8 +40,7 @@ All scripts are run from the repository root, for example
 - `verify-release-1.1.2.R` — the release gate; see above.
 - `verify-release-1.1.R` — superseded; kept as the record of the 1.1.0
   verification and of why `--no-manual` must not be used.
-- `benchmark.R` — timing benchmark of the estimation engine on the bundled
-  simulated Rasch data.
+- `benchmark.R` — isolated time, memory and numerical comparisons. See below.
 - `gen_reference.R` — regenerates regression fixtures from IRTC's estimation
   engine and bundled simulated datasets. Run only when intentionally
   re-baselining the numerical regression oracle.
@@ -52,3 +51,67 @@ All scripts are run from the repository root, for example
 - `sp5_scale_smoke.R` — large-scale smoke test of the streaming engine.
 - `sp5_threading_notes.md` — notes on threading behavior and thread-safety
   considerations.
+
+## Performance measurements
+
+Run the following from the repository root with R, a package build toolchain
+and Python 3.8 or newer. Python uses only its standard library.
+
+```sh
+Rscript --vanilla scripts/benchmark.R quick scripts/benchmark-results/quick 3
+python3 scripts/check-benchmark.py scripts/benchmark-results/quick
+Rscript --vanilla scripts/benchmark.R full scripts/benchmark-results/full 3
+```
+
+The default is `quick`, a new directory under `scripts/benchmark-results`,
+and three repetitions. Supply an empty destination. An optional fourth
+argument selects an existing source tarball. Otherwise the script builds the
+checkout. One private installation serves all workers in that invocation.
+
+- `quick` fits the same seeded 500-person, eight-item two-dimensional model
+  with grid, streaming (one and two configured threads), and auto routing.
+- `legacy` retains the historical 2,000-person 30-item Rasch sample and
+  three-dimensional assignment. Expect W427 for indistinguishable dimensions.
+  Use it for timing continuity only. Fast mode must pass accuracy verification.
+- `full` includes both profiles and three fixed two-iteration stress cases
+  with 5, 500 and 2,000 input patterns. Never interpret a fixed-budget time
+  as time to convergence.
+
+Each row of `runs.csv` comes from a new R process. The model timer excludes
+setup, compilation, installation and writing results. Peak memory includes
+the process and its inputs. The reader uses wait4 on Linux and macOS and
+the peak working set on Windows. Thread fields report the requested and
+fitted control values. Small kernels may use fewer workers. BLAS thread
+limits are set to one. The routing speed prediction refers to one step.
+The iteration count, stopping reason and actual engine describe the fit.
+
+The first fit of each case, engine, precision mode and iteration budget
+provides the reference for `diff_*` absolute maxima. The script fails on
+inconsistent stopping outcomes or differences over 1e-6 within that group.
+The quick check separately compares converged engine deviances within 0.01.
+Compare approximate fits using their verification metrics. The schedule
+reverses on alternate repetitions. `medians.csv` summarizes each configuration
+and `environment.txt` identifies the source archive and R session. Timings
+vary with machine load and are recorded without a fixed speed requirement.
+
+## CI and release checks
+
+Run `Rscript --vanilla scripts/verify-tests.R fast` for the ordinary source
+suite and `slow` for the historically expensive robustness file. The
+partitions run on separate CI workers. Use `all` to run both together.
+Set `IRTC_TIMINGS_FILE` to write per-file seconds and assertion counts.
+`scripts/check-verification.R` checks the partition and negative cases.
+
+- `scripts/verify-coverage.R` runs the full instrumented suite. It enforces
+  90% overall and 95% in each of 18 required files before rounding. Missing
+  files fail. Set `IRTC_COVERAGE_FILE` for the full per-file CSV.
+- `scripts/verify-lint.R` uses lintr and pkgload. New non-style diagnostics
+  fail even when another finding disappears. Review each baseline change
+  by source line, linter and message. Style counts are reported separately.
+- `Rscript --vanilla scripts/verify-smoke.R IRTC_1.1.2.tar.gz` installs
+  the built archive into a fresh library and checks its namespace location.
+  Both CSV and XLSX Q matrices must exercise actual collapse and prior paths.
+- The three R-release platforms and Ubuntu R-devel run complete package
+  checks independently. A new revision cancels only older runs on that PR.
+  Full local release verification still includes the PDF manual and
+  requires the separate win-builder R-devel check before submission.

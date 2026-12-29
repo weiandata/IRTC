@@ -10,6 +10,15 @@ on:
 permissions:
   contents: read
 
+# A newer revision supersedes work on the same PR. Main and manual runs
+# retain a unique group and always run to completion.
+concurrency:
+  group: r-check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LANGUAGE: en
+
 jobs:
   R-CMD-check:
     name: R CMD check (${{ matrix.config.os }}, R ${{ matrix.config.r }})
@@ -21,6 +30,7 @@ jobs:
           - { os: ubuntu-latest, r: "release" }
           - { os: windows-latest, r: "release" }
           - { os: macos-latest, r: "release" }
+          - { os: ubuntu-latest, r: "devel" }
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
@@ -44,3 +54,54 @@ jobs:
         uses: r-lib/actions/check-r-package@v2
         with:
           upload-snapshots: true
+
+  verification:
+    name: Verification (${{ matrix.task }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - task: fast
+            packages: any::pkgbuild, any::lintr
+          - task: slow
+            packages: any::pkgbuild
+          - task: coverage
+            packages: any::covr
+          - task: artifact
+            packages: any::testthat
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: release
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          extra-packages: ${{ matrix.packages }}
+          needs: check
+      - name: Check test selection and failure guards
+        if: matrix.task == 'fast'
+        run: Rscript --vanilla scripts/check-verification.R
+      - name: Run source test partition
+        if: matrix.task == 'fast' || matrix.task == 'slow'
+        run: Rscript --vanilla scripts/verify-tests.R "${{ matrix.task }}"
+      - name: Reject new lint diagnostics
+        if: matrix.task == 'fast'
+        run: Rscript --vanilla scripts/verify-lint.R
+      - name: Check full coverage
+        if: matrix.task == 'coverage'
+        run: Rscript --vanilla scripts/verify-coverage.R
+      - name: Build and test the source archive
+        if: matrix.task == 'artifact'
+        run: |
+          R CMD build .
+          Rscript --vanilla scripts/verify-smoke.R IRTC_*.tar.gz
+      - name: Check numerical agreement and record resource use
+        if: matrix.task == 'artifact'
+        run: |
+          Rscript --vanilla scripts/benchmark.R quick "$RUNNER_TEMP/benchmark" 2 IRTC_*.tar.gz
+          python3 scripts/check-benchmark.py "$RUNNER_TEMP/benchmark"
+          cat "$RUNNER_TEMP/benchmark/runs.csv"
