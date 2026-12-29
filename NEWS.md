@@ -1,5 +1,8 @@
 # IRTC development version
 
+* Bound streaming conditional prior tables during estimation, pruning,
+  scoring and verification. Reuse the covariance factorization per group.
+
 * Reuse pairwise covariances across Cronbach's alpha and item deletions.
   Each subset retains its own complete-case fallback and rounding.
 * Compute classical statistics and item fit once per call to `irtc()`.

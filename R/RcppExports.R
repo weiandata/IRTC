@@ -53,6 +53,10 @@ irtc_rcpp_mml_maxcat <- function(A, dimA) {
     .Call(`_IRTC_irtc_rcpp_mml_maxcat`, A, dimA)
 }
 
+irtc_rcpp_pattern_mass <- function(grid, means, groups, precision, constant, ids) {
+    .Call(`_IRTC_irtc_rcpp_pattern_mass`, grid, means, groups, precision, constant, ids)
+}
+
 irtc_rcpp_prior_normal_density_unequal_means <- function(theta, mu, varInverse, COEFF) {
     .Call(`_IRTC_irtc_rcpp_prior_normal_density_unequal_means`, theta, mu, varInverse, COEFF)
 }

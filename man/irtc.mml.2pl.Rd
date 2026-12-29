@@ -137,6 +137,13 @@ The streaming engine defaults to \code{maxiter = 80} and
 limit and the absolute deviance change used for convergence.
 }
 \section{Memory}{
+The streaming engine forms conditional prior probabilities in blocks
+targeting 4 MiB per table, with at least one full node column per block.
+Patterns shared across people use the same column. Fast mode takes the
+union of retained nodes over all blocks before pruning. Final scoring
+still uses the full grid. Blocking can change floating-point summation
+order but does not change the nodes or convergence criteria.
+
 The grid engine materialises an \code{N} by \code{nodes^ndim} posterior
 matrix. When the prediction exceeds the memory available to the session,
 estimation stops with an error of class \code{irtc_error_estimation} (code
