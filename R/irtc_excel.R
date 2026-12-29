@@ -330,20 +330,21 @@ irtc_param_table <- function(mod, resp=NULL, weights=NULL)
     }
 
     ## --- semantic step difficulties for polytomous (GPCM/PCM) items ------
-    ## The boundary between adjacent categories k-1 and k sits at
-    ## theta = (AXsi_k - AXsi_{k-1}) / a. For a 3-category item this gives
-    ## the partial-correct difficulty (step 1) and the full-correct
-    ## difficulty (step 2); more categories are labelled b_step1..b_stepK.
+    ## Equal adjacent logits require theta = -diff(AXsi) / diff(B).
+    ## For multiple loadings this reports the boundary along equal theta
+    ## on each dimension, consistent with the composite slope above.
     if (maxK > 2L) {
         steps <- matrix(NA_real_, n_items, maxK - 1L)
         for (j in seq_len(n_items)) {
-            a_j <- alpha[j]
-            if (is.na(a_j) || a_j == 0) next
-            axsi_j <- AXsi[j, ]
-            k_max <- sum(!is.na(axsi_j)) - 1L
-            if (k_max < 1L) next
-            for (k in seq_len(k_max)) {
-                steps[j, k] <- (axsi_j[k + 1L] - axsi_j[k]) / a_j
+            slopes <- rowSums(matrix(B[j, , ], nrow=maxK))
+            delta <- diff(slopes)
+            delta[delta == 0] <- NA_real_
+            bounds <- diff(intercepts[j, ]) / delta
+            if (maxK == 3L && is.na(AXsi[j, 3L])) {
+                ## A binary item has no partial-credit category.
+                steps[j, 2L] <- bounds[1L]
+            } else {
+                steps[j, ] <- bounds
             }
         }
         steps <- round(steps, 4)
@@ -352,7 +353,6 @@ irtc_param_table <- function(mod, resp=NULL, weights=NULL)
             step_names <- c("b_partial", "b_full")
         } else {
             step_names <- paste0("b_step", seq_len(max_steps))
-            step_names[max_steps] <- paste0("b_step", max_steps)
         }
         colnames(steps) <- step_names
         out <- cbind(out, steps)
