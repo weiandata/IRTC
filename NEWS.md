@@ -2,6 +2,8 @@
 
 * Reuse pairwise covariances across Cronbach's alpha and item deletions.
   Each subset retains its own complete-case fallback and rounding.
+* Compute classical statistics and item fit once per call to `irtc()`.
+  Independent calls to `irtc_quality()` still honor all input overrides.
 
 * Match positional keys, partial answers, rules and CTT against original
   response codes. Unobserved options cannot earn credit after recoding.
