@@ -99,8 +99,6 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         ndim <- dim(Q)[2]
     }
 
-    betaConv <- FALSE
-    varConv <- FALSE
     nnodes <- length(nodes)^ndim
     if (snodes > 0) {
         nnodes <- snodes
@@ -201,24 +199,18 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         prior_list_xsi=prior_list_xsi, xsi=xsi
     )
 
-    xsi.min.deviance <- xsi
-    beta.min.deviance <- beta
-    variance.min.deviance <- variance
 
     node_result <- irtc_mml_create_nodes(
         snodes=snodes, nodes=nodes, ndim=ndim, QMC=QMC
     )
     theta <- node_result$theta
     theta2 <- node_result$theta2
-    thetawidth <- node_result$thetawidth
     theta0.samp <- node_result$theta0.samp
     thetasamp.density <- node_result$thetasamp.density
 
     deviance <- 0
     deviance.history <- irtc_deviance_history_init(maxiter=maxiter)
     iter <- 0
-    a02 <- a1 <- 999
-    a4 <- 0
     se.xsi <- 0 * xsi
     se.B <- 0 * B
 
@@ -237,53 +229,25 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
     variance_acceleration <- acceleration_result$variance_acceleration
     maxcat <- irtc_rcpp_mml_maxcat(A=as.vector(A), dimA=dim(A))
 
-    mpr <- round(seq(1, np, len=10))
-    hwt.min <- 0
-    rprobs.min <- 0
-    AXsi.min <- 0
-    B.min <- 0
-    deviance.min <- 1E100
-    itemwt.min <- 0
-    se.xsi.min <- se.xsi
-    se.B.min <- se.B
-
-    while (((!betaConv | !varConv) | ((a1 > conv) | (a4 > conv) |
-            (a02 > convD))) & (iter < maxiter)) {
-        iter <- iter + 1
+    best <- NULL
+    converged <- FALSE
+    logprior_xsi <- NULL
+    B_change <- 0
+    evaluate <- function(prune) {
+        irtc_grid_estep(A, B, xsi, maxcat, theta, theta2, theta0.samp,
+            snodes, Y, beta, variance, YSD, unidim_simplify, resp, resp.ind,
+            resp.ind.list, n_threads, prune, fast_threshold)
+    }
+    state <- evaluate(fast)
+    while (iter < maxiter && !converged) {
+        iter <- iter + 1L
         irtc_mml_progress_em0(progress=progress, iter=iter, disp=display_rule)
-
-        if (snodes > 0) {
-            stochastic_result <- irtc_mml_update_stochastic_nodes(
-                theta0.samp=theta0.samp, variance=variance,
-                snodes=snodes, beta=beta, theta=theta
-            )
-            theta <- stochastic_result$theta
-            theta2 <- stochastic_result$theta2
-            thetasamp.density <- stochastic_result$thetasamp.density
-        }
-        olddeviance <- deviance
-
-        probability_result <- irtc_mml_calc_prob(
-            iIndex=1:nitems, A=A, AXsi=AXsi, B=B, xsi=xsi,
-            theta=theta, nnodes=nnodes, maxK=maxK, recalc=TRUE,
-            maxcat=maxcat, use_rcpp=TRUE
-        )
-        rprobs <- probability_result$rprobs
-        AXsi <- probability_result$AXsi
-
-        gwt <- irtc_stud_prior(
-            theta=theta, Y=Y, beta=beta, variance=variance,
-            nstud=nstud, nnodes=nnodes, ndim=ndim, YSD=YSD,
-            unidim_simplify=unidim_simplify, snodes=snodes
-        )
-        res.hwt <- irtc_calc_posterior(
-            rprobs=rprobs, gwt=gwt, resp=resp, nitems=nitems,
-            resp.ind.list=resp.ind.list, normalization=TRUE,
-            thetasamp.density=thetasamp.density, snodes=snodes,
-            resp.ind=resp.ind, avoid.zerosum=TRUE, n_threads=n_threads,
-            fast=fast, fast_threshold=fast_threshold
-        )
-        hwt <- res.hwt$hwt
+        theta <- state$theta
+        theta2 <- state$theta2
+        thetasamp.density <- state$density
+        AXsi <- state$AXsi
+        rprobs <- state$rprobs
+        hwt <- state$hwt
 
         mstep_regression <- irtc_mml_mstep_regression(
             resp=resp, hwt=hwt, resp.ind=resp.ind,
@@ -303,12 +267,6 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         variance_acceleration <- mstep_regression$variance_acceleration
         variance_change <- mstep_regression$variance_change
         beta_change <- mstep_regression$beta_change
-        if (beta_change < conv) {
-            betaConv <- TRUE
-        }
-        if (variance_change < conv) {
-            varConv <- TRUE
-        }
 
         if (mstep_intercept_method == "optim") {
             count_result <- irtc_calc_counts(
@@ -338,38 +296,27 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         xsi_change <- intercept_result$xsi_change
         logprior_xsi <- intercept_result$logprior_xsi
 
+        state <- evaluate(fast)
         deviance_result <- irtc_mml_compute_deviance(
-            loglike_num=res.hwt$rfx, loglike_sto=res.hwt$rfx,
-            snodes=snodes, thetawidth=thetawidth, pweights=pweights,
-            deviance=deviance, deviance.history=deviance.history,
-            iter=iter, logprior_xsi=logprior_xsi
+            loglike_num=state$marginal, loglike_sto=state$marginal,
+            snodes=snodes, thetawidth=1, pweights=pweights,
+            deviance=deviance, logprior_xsi=logprior_xsi
         )
         deviance <- deviance_result$deviance
-        deviance.history <- deviance_result$deviance.history
-        a01 <- rel_deviance_change <- deviance_result$rel_deviance_change
-        a02 <- deviance_change <- deviance_result$deviance_change
+        deviance.history[iter, 2] <- deviance
+        deviance_change <- deviance_result$deviance_change
+        rel_deviance_change <- deviance_result$rel_deviance_change
         penalty_xsi <- deviance_result$penalty_xsi
-        if (con$dev_crit == "relative") {
-            a02 <- a01
-        }
+        change <- if (con$dev_crit == "relative") rel_deviance_change else deviance_change
+        converged <- iter > 1L && change <= convD &&
+            max(xsi_change, beta_change, variance_change, B_change) <= conv
 
-        if (deviance < deviance.min) {
-            xsi.min.deviance <- xsi
-            beta.min.deviance <- beta
-            variance.min.deviance <- variance
-            hwt.min <- hwt
-            AXsi.min <- AXsi
-            B.min <- B
-            deviance.min <- deviance
-            itemwt.min <- itemwt
-            se.xsi.min <- se.xsi
-            se.B.min <- se.B
+        if (is.null(best) || deviance < best$deviance) {
+            best <- list(iter=iter, deviance=deviance, state=state, xsi=xsi,
+                beta=beta, variance=variance, B=B, se.xsi=se.xsi, se.B=se.B,
+                logprior=logprior_xsi)
         }
-
-        a1 <- xsi_change
-        a2 <- beta_change
-        a3 <- variance_change
-        devch <- -(deviance - olddeviance)
+        devch <- -deviance_result$deviance_change_signed
         irtc_mml_progress_em(
             progress=progress, deviance=deviance,
             deviance_change=deviance_change, iter=iter,
@@ -380,16 +327,27 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         )
     }
 
-    xsi <- xsi.min.deviance
-    beta <- beta.min.deviance
-    variance <- variance.min.deviance
-    hwt <- hwt.min
-    AXsi <- AXsi.min
-    B <- B.min
-    deviance <- deviance.min
-    itemwt <- itemwt.min
-    se.xsi <- se.xsi.min
-    se.B <- se.B.min
+    xsi <- best$xsi
+    beta <- best$beta
+    variance <- best$variance
+    B <- best$B
+    se.xsi <- best$se.xsi
+    se.B <- best$se.B
+    state <- if (fast && !snodes) evaluate(FALSE) else best$state
+    theta <- state$theta
+    thetasamp.density <- state$density
+    hwt <- state$hwt
+    AXsi <- state$AXsi
+    rprobs <- state$rprobs
+    itemwt <- if (nomiss) {
+        matrix(colSums(hwt * pweights), nrow=ncol(hwt), ncol=nitems)
+    } else {
+        crossprod(hwt, resp.ind * pweights)
+    }
+    final <- irtc_mml_compute_deviance(state$marginal, state$marginal,
+        snodes, 1, pweights, logprior_xsi=best$logprior)
+    deviance <- final$deviance
+    penalty_xsi <- final$penalty_xsi
 
     AXsi <- irtc_mml_include_NA_AXsi(
         AXsi=AXsi, maxcat=maxcat, A=A, xsi=xsi
@@ -470,8 +428,6 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
                 " with deviance ", round(deviance.history[devmin, 2], 3),
                 sep=""
             ), "\n")
-            cat("The corresponding estimates are\n")
-            cat("  xsi.min.deviance\n  beta.min.deviance \n  variance.min.deviance\n\n")
         }
         cat("\nStart: ", paste(started_at))
         cat("\nEnd: ", paste(finished_at), "\n")
@@ -484,7 +440,7 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
     xsi <- xsi_frame
 
     res.hwt <- irtc_calc_posterior(
-        rprobs=rprobs, gwt=1 + 0 * gwt, resp=resp,
+        rprobs=rprobs, gwt=matrix(1, nstud, nnodes), resp=resp,
         nitems=nitems, resp.ind.list=resp.ind.list,
         normalization=FALSE, thetasamp.density=thetasamp.density,
         snodes=snodes, resp.ind=resp.ind, n_threads=n_threads
@@ -494,7 +450,7 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         variance=variance, beta=beta, Y=Y
     )
 
-    deviance.history <- deviance.history[1:iter, ]
+    deviance.history <- deviance.history[seq_len(iter), , drop=FALSE]
     result <- list(
         "xsi"=xsi,
         "beta"=beta, "variance"=variance,
@@ -526,7 +482,8 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         "ic"=ic, thetasamp.density=thetasamp.density,
         "deviance.history"=deviance.history,
         "control"=con1a, "irtmodel"=irtmodel,
-        "iter"=iter,
+        "iter"=iter, selected_iteration=best$iter, converged=converged,
+        termination_reason=if (converged) "converged" else "maxiter",
         "printxsi"=printxsi,
         "YSD"=YSD, CALL=CALL, latreg_stand=latreg_stand,
         prior_list_xsi=prior_list_xsi, penalty_xsi=penalty_xsi

@@ -44,3 +44,42 @@ irtc_mml_compute_deviance <- function( loglike_num, loglike_sto, snodes,
         deviance_change_signed=signed_change
     )
 }
+
+## Each E-step scores the parameters that generated it and supplies the
+## sufficient statistics for the next update. No second pass per iteration.
+irtc_grid_estep <- function(A, B, xsi, maxcat, theta, theta2, theta0.samp,
+        snodes, Y, beta, variance, YSD, unidim_simplify, resp, resp.ind,
+        resp.ind.list, n_threads, fast, fast_threshold)
+{
+    nitems <- ncol(resp)
+    maxK <- dim(B)[2]
+    density <- NULL
+    if (snodes > 0) {
+        draws <- irtc_mml_update_stochastic_nodes(
+            theta0.samp, variance, snodes, beta, theta
+        )
+        theta <- draws$theta
+        theta2 <- draws$theta2
+        density <- draws$thetasamp.density
+    }
+    probs <- irtc_mml_calc_prob(
+        seq_len(nitems), A, matrix(0, nitems, maxK), B, xsi, theta,
+        nrow(theta), maxK, maxcat=maxcat, use_rcpp=TRUE
+    )
+    prior <- irtc_stud_prior(
+        theta, Y, beta, variance, nrow(resp), nrow(theta), ncol(theta),
+        YSD, unidim_simplify, snodes
+    )
+    posterior <- irtc_calc_posterior(
+        probs$rprobs, prior, resp, nitems, resp.ind.list, normalization=TRUE,
+        thetasamp.density=density, snodes=snodes, resp.ind=resp.ind,
+        avoid.zerosum=TRUE, n_threads=n_threads, fast=fast,
+        fast_threshold=fast_threshold
+    )
+    ## On an equally spaced grid the cell width cancels when normalizing
+    ## the discrete prior. Importance sampling already accounts for density.
+    marginal <- posterior$rfx
+    if (!snodes) marginal <- marginal / rowSums(prior)
+    list(theta=theta, theta2=theta2, density=density, AXsi=probs$AXsi,
+         rprobs=probs$rprobs, hwt=posterior$hwt, marginal=marginal)
+}

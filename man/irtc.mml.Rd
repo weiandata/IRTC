@@ -72,6 +72,16 @@ for a normal prior. Fixed thresholds stay fixed. Performance-related elements: \
 \item{\dots}{Further arguments passed to methods.}
 }
 \value{
+The fit includes \code{converged} and \code{termination_reason}
+(\code{"converged"} or \code{"maxiter"}). Grid fits also identify the
+lowest objective iteration in \code{selected_iteration}. The reported
+likelihood and posterior scores use the returned parameters. Deterministic
+quadrature normalizes the prior over the nodes. Information criteria use
+the number of persons with at least one observed response. The adjusted
+BIC penalty is \eqn{p \log((n+2)/24)}. AICc is undefined when
+\eqn{n \le p+1} and is returned as \code{NA}.
+
+
 An object of class \code{irtc}, a list with (among others) the components:
 \item{xsi}{A data frame of estimated item parameters and standard errors.}
 \item{beta}{The estimated latent regression coefficients.}

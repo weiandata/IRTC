@@ -21,6 +21,11 @@
   grid-only options and retain group labels, codes, means and covariance
   matrices in streaming summaries. Refit previously ignored designs.
 
+* Evaluate the returned parameters for likelihood and person statistics.
+  Report the stopping reason and selected grid iteration. Both engines
+  normalize deterministic quadrature, count respondents with observations
+  for ICs and use log((n+2)/24) per parameter for adjusted BIC.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

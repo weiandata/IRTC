@@ -55,16 +55,14 @@ irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
   dev <- z$deviance; loglike <- -dev / 2
   # A one-row data.frame, exactly like the grid engine's irtc_mml_ic() output, so
   # that generic code reading mod$ic does not have to branch on the engine.
-  ic <- data.frame(n = N, deviance = dev, loglike = loglike, logprior = 0,
+  n_used <- sum(rowSums(!is.na(resp)) > 0L)
+  ic <- data.frame(n = n_used, deviance = dev, loglike = loglike, logprior = 0,
              logpost = loglike,
              Nparsxsi = npar_xsi, NparsB = I, Nparsbeta = npar_beta, Nparscov = npar_cov,
              np = Npars, Npars = Npars,
-             AIC = dev + 2 * Npars, AIC3 = dev + 3 * Npars,
-             BIC = dev + log(N) * Npars, aBIC = dev + log((N + 2) / 24) * Npars,
-             CAIC = dev + (log(N) + 1) * Npars, AICc = dev + 2 * Npars +
-               2 * Npars * (Npars + 1) / (N - Npars - 1), GHP = NA_real_)
+             ghp_obs = sum(z$pweights * rowSums(!is.na(resp))))
+  ic <- irtc_mml_ic_criteria(ic)
 
-  # item summary table
   item <- data.frame(item = item_names, N = colSums(!is.na(resp)),
                      M = colMeans(resp, na.rm = TRUE), slope = a,
                      row.names = NULL)
@@ -90,6 +88,7 @@ irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
               item_irt = NULL, person = person, EAP.rel = EAP.rel,
               A = NULL, B = B, AXsi = NULL, nitems = I, maxK = maxK, nstud = N,
               ndim = D, deviance = dev, ic = ic, control = control,
+              converged = z$converged, termination_reason = z$termination_reason,
               irtmodel = irtmodel, iter = z$iter, printxsi = FALSE, G = z$G,
               groups = if (is.null(z$groups)) 1L else z$groups, group = z$group,
               formulaA = NULL, CALL = CALL, nnodes = z$nodes_full, YSD = !is.null(Y),

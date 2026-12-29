@@ -59,6 +59,16 @@ with the formula intercept removed. Supply complete, row-aligned data.}
 When \code{fast=TRUE} the streaming engine prunes quadrature nodes by a calibrated \code{mass_budget} (default \code{1e-3}): after a few full-grid burn-in iterations it drops the lowest-importance nodes holding at most that fraction of the combined prior-and-posterior mass, retained per (covariate, group) pattern and unioned so extreme responders and small groups are protected. \code{mass_budget} is a pruning budget, \emph{not} a guaranteed error. The real accuracy is \emph{measured}: with \code{verify="stratified"} (default) a stratified subsample (groups, high weights, extreme responders, high-missingness; \code{verify_n}, \code{verify_seed}) is run through both the full and pruned grids at the final parameters, and the per-metric error quantiles (deviance / EAP / posterior moments / one-M-step parameter change, against \code{tol_deviance}/\code{tol_eap}/\code{tol_moment}/\code{tol_par}) are returned in \code{accuracy_report} with a \code{met} verdict. \code{refine=TRUE} refits with a tighter budget until the tolerances are met.}
 }
 \value{
+The fit includes \code{converged} and \code{termination_reason}
+(\code{"converged"} or \code{"maxiter"}). Grid fits also identify the
+lowest objective iteration in \code{selected_iteration}. The reported
+likelihood and posterior scores use the returned parameters. Deterministic
+quadrature normalizes the prior over the nodes. Information criteria use
+the number of persons with at least one observed response. The adjusted
+BIC penalty is \eqn{p \log((n+2)/24)}. AICc is undefined when
+\eqn{n \le p+1} and is returned as \code{NA}.
+
+
 An object of class \code{irtc} (see \code{\link{irtc.mml}}) with, in addition,
 the estimated slope array \code{B} and the slope parameter vector. \code{ic} is a
 one-row data frame from either engine. The \code{person} table carries the

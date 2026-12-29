@@ -329,17 +329,19 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
 
   use_sq <- squarem && !general                    # group means / beta are EM state -> plain EM
   par <- .pack(a, b, Sigma); dev_old <- Inf; it <- 0L
-  for (iter in 1:maxiter) {
+  converged <- FALSE
+  for (iter in seq_len(maxiter)) {
     it <- iter; it_em <- iter                        # SP5.3: drives burn-in vs prune
     res <- if (use_sq) .squarem_step(par, em_update) else em_update(par)
     par <- res$par; dev <- res$deviance
     if (verbose) cat(sprintf("iter %d  dev=%.3f\n", iter, dev))
-    if (is.finite(dev_old) && abs(dev_old - dev) < conv) break
+    converged <- is.finite(dev_old) && abs(dev_old - dev) < conv
+    if (converged) break
     dev_old <- dev
   }
   z <- .unpack(par, I, maxK, D)
   eap <- NULL; eap_sd <- NULL; EAP.rel <- NULL
-  if (want_eap) {
+  {
     a <- z$a; b <- z$b; Sigma <- z$Sigma
     if (!is.null(Y))     mu <- Y %*% beta
     else if (G > 1)      mu <- gmean[group0 + 1L, , drop = FALSE]
@@ -358,7 +360,10 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
     Ef <- irtc_rcpp_proto_estep(resp, dimj0, probs, gridcoord, gw_mat,
                                 as.integer(patt$pattern), w, group0, as.integer(G), x,
                                 as.integer(Q), as.integer(maxK),
-                                as.integer(n_threads), want_eap = 1L)
+                                as.integer(n_threads), want_eap = as.integer(want_eap))
+    dev <- Ef$deviance
+  }
+  if (want_eap) {
     eap <- Ef$eap
     eap_sd <- Ef$eapsd
     # Same definition as the grid engine (irtc_mml_person_EAP_rel): the case-weighted
@@ -371,6 +376,7 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
   Sigma_out <- if (G > 1) Sigma_list else if (general) Sigma_list[[1]] else z$Sigma
   .warn_boundary_correlation(Sigma_out)
   list(a = z$a, b = z$b, Sigma = Sigma_out, deviance = dev, iter = it,
+       converged = converged, termination_reason = if (converged) "converged" else "maxiter",
        eap = eap, eap_sd = eap_sd, EAP.rel = EAP.rel, pweights = w,
        beta = beta, gmean = gmean, n_eff = n_eff,
        G = G, group = grouping$group, groups = grouping$groups, Y = Y,
