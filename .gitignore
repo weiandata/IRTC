@@ -22,3 +22,5 @@ src/*.dll
 
 # WAEF local cache
 .waef/cache/
+.codegraph/
+scripts/benchmark-results/
