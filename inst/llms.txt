@@ -3,7 +3,8 @@
 IRTC estimates IRT models (Rasch/1PL, 2PL, PCM, PCM2, RSM, GPCM) by marginal
 maximum likelihood. This file is a compact API reference for automated
 callers. Language of user-facing output: options(irtc.lang="zh") (default)
-or "en". Machine-readable schemas never depend on the language option.
+or "en". Read the active setting with irtc_lang(). Machine-readable
+schemas never depend on the language option.
 
 ## Recommended workflow
 
@@ -20,14 +21,16 @@ or "en". Machine-readable schemas never depend on the language option.
                                            # key-file path (optional
                                            # partial_answer column -> partial
                                            # credit full=2/partial=1/other=0).
-                                           # Sampling weights: weights=<col>
-                                           # (auto-detected too) -> pweights.
+                                           # Select weights=<col> at import.
+                                           # Override with pweights=<vector>
+                                           # on an irtc_data object.
                                            # Q matrix: q="qmatrix.xlsx" (or a
                                            # data.frame). See irtc_read_q().
                                            # rare_categories="collapse"
                                            # (default) | "prior" for score
                                            # categories nobody reached.
 4. res <- irtc_results(mod)                # stable tidy schema (see below)
+   plain_summary(mod, lang="en")           # human-readable summary
    irtc_audit_scoring(mod)                 # archived analyses: see below
    irtc_json(mod, "results.json")          # same content as JSON
 5. irtc_excel(mod, dir="out")              # 3 xlsx files: item quality /

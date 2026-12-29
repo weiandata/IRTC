@@ -1,9 +1,21 @@
 # IRTC Release Status
 
-## 1.1.2 release candidate (2026-12-09)
+## 1.1.3 release preparation (2026-12-29)
 
-CRAN lists 1.1.1 as the current published version. The 1.1.2 candidate includes
-the follow-up streaming audit fixes. Person maximum scores use the items each
+The [release record](https://github.com/weiandata/IRTC/issues/29) tracks
+the candidate archive, full check, R-devel result and CRAN decision.
+This update covers scoring provenance, step signs, model fitting, diagnostic
+reuse, estimation memory and native routine registration. See
+[NEWS](../../NEWS.md) for analyses that need review.
+
+CRAN announced a submission pause from 22 December 2026 to 7 January 2027.
+Check the [submission portal](https://cran.r-project.org/submit.html) before
+sending the verified archive. A submission receipt requires maintainer
+confirmation and a separate CRAN decision.
+
+## 1.1.2 on CRAN (2026-12-09)
+
+The 1.1.2 release includes the follow-up streaming audit fixes. Person maximum scores use the items each
 person answered. Streaming information criteria count identified latent
 regression effects and estimated group means and covariances. Mixed-category
 GPCM fits use grid, and streaming applies its iteration and convergence controls.

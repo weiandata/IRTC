@@ -58,7 +58,23 @@ Fixed coefficients take precedence.}
 \item{method}{Estimation engine. \code{"grid"} is the standard full-quadrature path. \code{"streaming"} routes to a dimension-factorized streaming engine for large between-item (simple-structure) multidimensional 2PL/GPCM models; it supports latent regression (\code{Y}), multiple groups (\code{group}, with per-group covariances), and case weights (\code{pweights}), but not the advanced item-design arguments (\code{A}, \code{B}, \code{xsi.fixed}, etc.), which force \code{"grid"}. \code{"auto"} (default) predicts which engine is faster from \code{(N, items, dims, nodes, unique covariate patterns)} and routes accordingly (falling back to \code{"grid"} for unidimensional/small/unsupported models); the chosen engine and reasoning are returned in the \code{routing} component of the result. With case weights the result also reports the Kish effective sample size in \code{n_eff}.}
 \item{control}{List of control arguments (e.g. \code{maxiter}, \code{conv}, \code{nodes}, \code{Msteps}). Performance-related elements: \code{n_threads} (threads for the parallel E-step and slope M-step; default and maximum = 2), \code{fast} (logical, default \code{FALSE}; approximate mode pruning negligible-weight quadrature nodes), \code{fast_threshold} (pruning cutoff, default \code{1e-6}), and \code{acceleration} (\code{"none"} default, or \code{"squarem"}/\code{"Ramsay"}/\code{"Yu"} to accelerate the grid EM). The streaming engine additionally accepts \code{reg} for opt-in statistical regularization (\code{slope_penalty}, \code{slope_max}, \code{sigma_shrink}, and \code{sigma_shrink_pooled} for shrinking per-group covariances toward the pooled estimate; default off), and \code{group_structure} (\code{"full"} = independent per-group covariances, default; \code{"mean"} = shared covariance with free group means).
 
-When \code{fast=TRUE} the streaming engine prunes quadrature nodes by a calibrated \code{mass_budget} (default \code{1e-3}): after a few full-grid burn-in iterations it drops the lowest-importance nodes holding at most that fraction of the combined prior-and-posterior mass, retained per (covariate, group) pattern and unioned so extreme responders and small groups are protected. \code{mass_budget} is a pruning budget, \emph{not} a guaranteed error. The real accuracy is \emph{measured}: with \code{verify="stratified"} (default) a stratified subsample (groups, high weights, extreme responders, high-missingness; \code{verify_n}, \code{verify_seed}) is run through both the full and pruned grids at the final parameters, and the per-metric error quantiles (deviance / EAP / posterior moments / one-M-step parameter change, against \code{tol_deviance}/\code{tol_eap}/\code{tol_moment}/\code{tol_par}) are returned in \code{accuracy_report} with a \code{met} verdict. \code{refine=TRUE} refits with a tighter budget until the tolerances are met.}
+With \code{fast=TRUE}, the streaming engine prunes low-mass nodes
+after a full-grid burn-in. The budget \code{mass_budget} (default
+\code{1e-3}) controls the combined prior and posterior mass used in
+pruning. The engine takes the union of the nodes retained for each
+covariate and group pattern. The budget does not bound estimation error.
+
+By default, \code{verify="stratified"} compares full and pruned grids
+at the fitted parameters on a stratified sample of respondents
+(\code{verify_n}, \code{verify_seed}). The sample covers groups, high
+weights, extreme responses and high missingness. The \code{accuracy_report}
+contains error quantiles. Its \code{met} flag checks four 95th percentiles
+against their tolerances: relative deviance error (\code{tol_deviance}),
+absolute EAP error (\code{tol_eap}), posterior moment error
+(\code{tol_moment}) and one-step parameter change (\code{tol_par}).
+If verification fails, \code{refine=TRUE} allows up to three additional
+fits, each with one quarter of the preceding budget. Check \code{met}
+again before using the results.}
 }
 \value{
 The fit includes \code{converged} and \code{termination_reason}

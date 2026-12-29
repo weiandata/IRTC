@@ -5,6 +5,27 @@ All notable changes to this repository are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.3] - 2026-12-29
+
+### Fixed
+
+- Score original response codes consistently and preserve the scoring
+  revision in exported results. Audit archived fits with
+  `irtc_audit_scoring()`. For `review_required`, check the original files
+  and repeat affected scoring before reusing the results.
+- Correct PCM and GPCM step signs. Regenerate linking tables. Refit models
+  affected by priors, regression routing, weights or likelihood evaluation
+  before comparing fit statistics. See [NEWS.md](NEWS.md) for details.
+- Require registered native symbols for compiled routines. Use R wrappers.
+
+### Changed
+
+- Reuse classical diagnostics, limit memory used by conditional priors and
+  reduce temporary copies in grid estimation.
+- Compare repeat fits in separate processes with measured peak memory.
+  Check coverage, source test partitions, release archives and R-devel
+  in continuous integration.
+
 ## [1.1.2] - 2026-12-09
 
 Correctness release for the multidimensional streaming estimation path,

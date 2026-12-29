@@ -1,11 +1,8 @@
-# IRTC User Manual (English) — V1.1.2
+# IRTC User Manual (English) — V1.1.3
 
-> **Upgrading from 1.1.1 or earlier?** 1.1.2 is a correctness release. Three
-> of its fixes concern output that was **silently wrong**: the marginal
-> log-likelihood and information criteria reported by the multidimensional
-> streaming engine, the item parameter table of a multidimensional model, and
-> the option an answer key selected. See "Upgrading to 1.1.2" at the end of
-> section 2.1 before reusing an older analysis.
+> **Reusing an older fit?** Review the upgrade notes in section 2.1.
+> Scoring, step difficulties and some estimates may change. Use
+> `packageVersion("IRTC")` to check the installed version.
 
 **An R package for item response theory estimation — from complete newcomer to production pipeline**
 
@@ -49,9 +46,9 @@ as well:
   (`irtc_results()`/`irtc_json()`), structured error conditions with
   code/reason/fix fields, and a bundled `llms.txt` API digest — one of the
   first IRT packages designed for automated callers.
-- **Verifiable quality.** 1191 automated tests, 96% overall code coverage
-  (>= 95% on every key module), `R CMD check --as-cran` clean on macOS,
-  Windows and Linux CI.
+- **Verification.** The release checks cover numerical regressions, examples,
+  PDF generation and fresh installation. Coverage targets are at least 90%
+  overall and 95% for each key file.
 
 > Six parts: ① Quick start ② Full function reference ③ Mathematics and principles ④ Complete troubleshooting ⑤ References ⑥ End-to-end walkthrough.
 
@@ -85,7 +82,7 @@ Higher ability θ and lower item difficulty b_j mean a higher probability of a c
 install.packages("IRTC")
 
 # or from a source tarball (contains C++, needs a compiler)
-install.packages("path/to/IRTC_1.1.2.tar.gz", repos = NULL, type = "source")
+install.packages("path/to/IRTC_1.1.3.tar.gz", repos = NULL, type = "source")
 library(IRTC)
 
 # optional helpers, installed on demand (Excel/SPSS import, Excel/Word
@@ -168,7 +165,7 @@ change in deviance used for convergence.
 
 # 2. Full Function Reference
 
-IRTC 1.1.2 exports the **main workflow functions** (2.1 — start here),
+IRTC 1.1.3 exports the **main workflow functions** (2.1 — start here),
 the **expert estimation functions** `irtc.mml()` / `irtc.mml.2pl()`
 (2.2-2.5) and **6 S3 methods** (`summary`, `print`, `logLik`, `anova`,
 `plot`, plus class-specific `print` methods).
@@ -186,7 +183,7 @@ current setting).
 | Data | `irtc_read()` | multi-format import with automatic cleaning and a bilingual log |
 | Data | `irtc_score()` | answer-key (0/1) or rules-table (partial credit) scoring |
 | Data | `irtc_check_data()` | pre-estimation diagnostics with machine-readable fixes |
-| Data | `irtc_audit_scoring()` | triage an archived analysis against the pre-1.1.2 answer-key defect |
+| Data | `irtc_audit_scoring()` | triage an archived analysis for recoding and scoring risks |
 | Statistics | `irtc_ctt()` | classical difficulty, item-rest correlations, Cronbach's alpha (weight-aware) |
 | Statistics | `irtc_itemfit()` | infit/outfit mean squares with Wilson-Hilferty t (weight-aware) |
 | Statistics | `irtc_quality()` | four-level plain-language item ratings with reasons and advice (weight-aware) |
@@ -209,9 +206,11 @@ Q matrix (see `irtc_read_q()`), aligned to the data (`on_mismatch` =
 `"warn"` keeps the shared items, `"error"` stops); its dimension names
 become the person-output column names. `rare_categories` handles score
 categories nobody reached: `"collapse"` (default, merges and annotates)
-or `"prior"` (keeps the structure, stabilises the thresholds). `weights`
-names the sampling-weight column (auto-detected otherwise) and is used as
-`pweights`. `...` passes through to `irtc.mml()` / `irtc.mml.2pl()`
+or `"prior"` (keeps the structure and stabilizes thresholds). Select ID and
+weight columns in the original table at import. For an `irtc_data` object,
+supply a numeric `pweights` vector to override imported weights. The model
+records the effective weights and their source. `...` passes through to
+`irtc.mml()` or `irtc.mml.2pl()`
 unchanged, so every expert argument still works (including the uppercase
 `Q =` loading-matrix pass-through). Returns a standard `irtc` object plus
 `$usability` (cleaning log, check result, CTT, item fit, quality ratings,
@@ -229,7 +228,7 @@ response range (protects a legitimate 99 on a 0-100 scale). With
 (1-5 Likert -> 0-4), logged per item. `weights` names the sampling-weight
 column; with `guess_weights = TRUE` (default) common weight column names
 (`weight`, `wt`, `pweight`, `权重`, ...; the single letter `w` is excluded
-and must be named explicitly) are detected, validated (positive; missing
+and must be named explicitly) are detected, validated (finite and positive, missing
 set to 1 with a warning) and set aside as `$weights`. Returns an
 `irtc_data` object with `$resp`, `$pid`, `$weights` and the bilingual
 `$log`.
@@ -248,24 +247,26 @@ partial credit; responses without a rule become NA with warning `W207`.
 renumber an item's categories to consecutive scores starting at 0 (a file
 coded 1..5 becomes 0..4, logged as `I124`); it records the original
 categories and the key, the partial answers and a `rules` table are
-translated back through that record. An answer that never occurs among an
-item's responses raises `W205` rather than scoring every respondent wrong,
-which catches a mistyped key as well as an option nobody chose. Up to and
-including 1.1.1 the key was matched against the renumbered values, so a key
+translated back through that record. An unobserved keyed option triggers
+`W205` and cannot earn credit. Check the original codes before continuing.
+Through 1.1.1 the key was matched against the renumbered values, so a key
 of `c(Q1 = 2)` selected whichever option had *become* 2 — silently. Use
 `irtc_audit_scoring()` on an archived analysis to find out whether it was
 affected.
 
 ### `irtc_audit_scoring(x)`
 
-Checks whether a saved analysis was hit by the answer-key defect above,
-without re-running it. `x` is a fitted model, an `irtc_data` object, an
-`irtc_results()` list, or a bare cleaning-log data frame (which also travels
-inside the exported workbooks and reports). `$status` is one of
-`not_scored`, `not_affected`, `ok_fixed`, `affected` or
-`affected_if_before_1.1.2`; `$affected_items` names the items to re-run.
-Analyses on already-scored 0/1 data and keys on items already coded from 0
-are never affected.
+Checks saved fits, `irtc_data` and `irtc_results()` objects or a cleaning log
+for overlap between scoring and category renumbering. A log alone may
+identify only a candidate set. Inspect `$affected_items` and `$status`.
+
+- `not_scored` and `not_affected` indicate no relevant overlap.
+- `ok_fixed` requires evidence of the corrected scoring revision.
+- `affected` calls for re-scoring from source. For
+  `affected_if_before_1.1.2`, establish the original scoring version.
+- `review_required` calls for checking original options, keys and rules.
+  A 1.1.2 version stamp or a later export alone cannot establish which
+  scoring logic ran.
 
 ### `irtc_read_q(x, sheet = 1)`
 
@@ -358,6 +359,23 @@ Every error/warning of the usability layer carries `$code`, `$reason`,
 `tryCatch(expr, irtc_error = function(e) e$code)`. Code ranges: E0xx
 missing dependency, E1xx reading, E2xx scoring, E3xx validation, E4xx
 estimation, E5xx export/report.
+
+### Upgrading to 1.1.3
+
+1. Audit archived analyses, including those run with 1.1.2. Check positional
+   keys, partial answers, rules and unobserved options against the raw file.
+   Repeat scoring and fitting if affected. Re-exporting an old fit preserves
+   its history and cannot repair scoring.
+2. Regenerate PCM and GPCM step columns before linking. The sign correction
+   follows adjacent category logits and leaves overall item difficulty
+   unchanged for a given fit.
+3. Refit affected priors, regression designs, group models and weighted or
+   long-form analyses. Check the stopping reason and returned iteration.
+   Compare likelihoods on the same effective sample, items and weights.
+   Fast mode distinguishes omitted prior mass from the fraction of nodes.
+4. Classical diagnostics are reused within a fit. Grid estimation reduces
+   temporary copies and streaming bounds conditional prior storage. Use R
+   wrappers for native code. Calling compiled routines by name is disabled.
 
 ### Upgrading to 1.1.2
 
@@ -491,13 +509,13 @@ m$gmean        # group ability means (reference group fixed at 0)
 | `Msteps` | inner iterations per M-step | `4` |
 | `acceleration` | EM acceleration: `"none"`/`"squarem"`/`"Ramsay"`/`"Yu"` | `"none"` |
 | `ridge` | covariance ridge (numerical stability) | `0` |
-| **`n_threads`** | parallel threads (streaming E-step / slope M-step) | all cores |
+| **`n_threads`** | parallel threads (streaming E-step / slope M-step) | 2 (maximum 2) |
 | **`fast`** | enable approximate acceleration (node pruning) | `FALSE` |
 | **`mass_budget`** | controlled-accuracy mass budget ε (a pruning budget, **not a guaranteed error**) | `1e-3` |
 | **`verify`** | post-acceleration check: `"stratified"`/`"random"`/`FALSE` | `"stratified"` |
 | `verify_n` | verification subsample size | `3000` |
 | `verify_seed` | verification sampling seed (reproducibility) | `1` |
-| `refine` | refit with a tighter ε if the check fails | `FALSE` |
+| `refine` | refit up to three times with a tighter budget if verification fails | `FALSE` |
 | `tol_deviance`/`tol_eap`/`tol_moment`/`tol_par` | per-metric verification tolerances | see §3.6 |
 | **`reg`** | statistical regularization (streaming): `slope_penalty`, `slope_max`, `sigma_shrink`, `sigma_shrink_pooled` | off |
 | `group_structure` | per-group covariance: `"full"` (independent) / `"mean"` (shared cov, free group means) | `"full"` |
@@ -571,11 +589,16 @@ The full `Q^D` grid can still be large. `fast` mode prunes nodes by a **mass bud
 - **each (covariate, group) pattern retains ≥ 1−ε of its mass; the union is kept**, so small special groups are not masked by large ones.
 - a few full-grid burn-in iterations precede pruning; the keep-set is recomputed each iteration as the distribution moves.
 
-**ε is not a guaranteed error**, only a budget of discarded mass. The real guarantee is a **stratified, measured check**: at the final parameters, a full-grid vs pruned-grid E-step over a stratified subsample (ordinary, small groups, high weight, extreme responders, high missingness) reports the **median / 95th-percentile / max** of
+The pruning budget limits discarded mass. Check the measured error at
+the final parameters on a stratified sample. The report compares full
+and pruned grids for relative deviance error, absolute EAP error,
+posterior moment error and one-step parameter change. Each comparison
+reports the median, 95th percentile and maximum.
 
-> deviance relative error, EAP absolute error, posterior-moment error, and one-M-step parameter change,
-
-against per-metric tolerances `tol_*`, with a `met` verdict (all four 95th-percentiles within tolerance); a `warning` if not met; `refine=TRUE` tightens ε and **refits** until met.
+The `met` flag requires all four 95th percentiles to be within their
+respective tolerances. A failed check raises a warning. With `refine=TRUE`,
+the engine refits up to three more times, dividing the budget by four
+each time. Inspect `accuracy_report$met` after the last fit.
 
 ## 3.7 Identification (conventions)
 

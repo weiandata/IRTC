@@ -13,13 +13,13 @@ Most IRT packages start after your data is already a clean numeric matrix and
 stop at a model object you have to dig results out of. IRTC does those two ends
 for you as well, while leaving the full expert API available underneath.
 
-> Install the current CRAN release with `install.packages("IRTC")`. The
-> version badge shows what is available on CRAN.
+> `install.packages("IRTC")` installs the current CRAN version. Check it
+> with `packageVersion("IRTC")`.
 >
-> **1.1.2 is a correctness update.** It fixes streaming fit statistics,
-> GPCM person maximum scores, multidimensional item parameter tables, and
-> answer-key scoring. Mixed-category GPCM fits use the grid engine. See the
-> upgrade guidance in [NEWS.md](NEWS.md).
+> **Upgrading to 1.1.3?** Audit archived scoring with `irtc_audit_scoring()`,
+> including 1.1.2 fits. Check positional keys and unobserved options against
+> the original responses. Regenerate PCM and GPCM step columns before
+> linking. See [NEWS.md](NEWS.md) for models that need refitting.
 
 ## What it looks like
 
@@ -136,7 +136,7 @@ See [examples/basic-usage.R](examples/basic-usage.R) for a runnable tour.
 ## Documentation
 
 - [English manual](docs/manuals/IRTC-Manual-English.md) —
-  [中文使用手册](docs/manuals/IRTC手册-中文-V1.1.2.md)
+  [中文使用手册](docs/manuals/IRTC手册-中文-V1.1.3.md)
 - In R: `?irtc`, `?irtc.mml`, `help(package = "IRTC")`
 - [Documentation index](docs/README.md)
 
