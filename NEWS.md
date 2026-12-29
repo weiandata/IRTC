@@ -1,3 +1,18 @@
+# IRTC development version
+
+* Match positional keys, partial answers, rules and CTT against original
+  response codes. Unobserved options cannot earn credit after recoding.
+  Re-score affected responses from the original files.
+* Retain scoring and fit provenance on re-export. Review older 1.1.2
+  analyses flagged by the new audit status `review_required` before reuse.
+* Correct PCM and GPCM step signs using adjacent category logits. Re-export
+  step columns before linking. Overall item difficulties are unchanged.
+* Resolve ID and weight indices on the source table, preserve delimited
+  IDs as text, handle coexisting missing codes and retain empty item rows.
+* Use effective weights and Q labels across diagnostics, reports and results.
+  Invalid weights fail early. Supply column selectors during import and
+  use `pweights` to override weights on a pre-read object.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

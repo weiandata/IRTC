@@ -22,14 +22,35 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
             fix_zh="\u8bf7\u5148\u4f30\u8ba1\u6a21\u578b\uff0c\u4f8b\u5982 mod <- irtc(data, model=\"1PL\")\u3002",
             class="irtc_error_input")
     }
-    if (is.null(resp)) resp <- mod$resp
+    ## Validate overrides before any optional extraction can catch errors.
+    reuse <- is.null(resp) && is.null(weights)
+    if (!is.null(resp)) {
+        resp <- irtc_validate_response_order(mod, resp)
+    } else {
+        resp <- mod$resp
+    }
+    if (is.null(weights)) weights <- mod$pweights
+    pw <- irtc_prep_case_weights(weights, nrow(mod$person))
+    if (!reuse && is.null(resp)) {
+        irtc_stop(code="E402",
+            en="Reweighting item statistics requires response data.",
+            zh="\u91cd\u65b0\u52a0\u6743\u9898\u76ee\u7edf\u8ba1\u91cf\u9700\u8981\u4f5c\u7b54\u6570\u636e\u3002",
+            fix_en="Pass the fitted responses via resp.",
+            fix_zh="\u8bf7\u901a\u8fc7 resp \u4f20\u5165\u62df\u5408\u65f6\u4f7f\u7528\u7684\u4f5c\u7b54\u6570\u636e\u3002",
+            class="irtc_error_input")
+    }
 
     ## --- model_info (one row) ------------------------------------------------
     rel <- suppressWarnings(mean(unlist(mod$EAP.rel), na.rm=TRUE))
     if (!is.finite(rel)) rel <- NA_real_
+    u <- mod$usability
+    si <- u$score_info
     model_info <- data.frame(
         schema_version=irtc_results_schema_version,
         package_version=as.character(utils::packageVersion("IRTC")),
+        fit_version=if (is.null(u$package_version)) NA_character_ else u$package_version,
+        scoring_version=if (is.null(si$scoring_version)) NA_character_ else si$scoring_version,
+        scoring_revision=if (is.null(si$scoring_revision)) NA_integer_ else si$scoring_revision,
         model=if (!is.null(mod$usability$model)) mod$usability$model else
             mod$irtmodel,
         n_persons=mod$nstud,
@@ -43,20 +64,24 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
         iterations=mod$iter,
         stringsAsFactors=FALSE
     )
+    ## Keep the table flat. Preserve exact item identities for RDS audits
+    ## even if only a subset was scored or the analyst used quoted names.
+    attr(model_info, "scored_items") <- si$scored_items
+    attr(model_info, "recode_map") <- u$recode_map
     dim_names_info <- irtc_dim_names(mod, mod$ndim)
     if (!is.null(dim_names_info)) {
         model_info$dimension_names <- paste(dim_names_info, collapse="|")
     }
 
     ## --- items ---------------------------------------------------------------
-    items <- tryCatch(irtc_param_table(mod, resp=resp),
+    items <- tryCatch(irtc_param_table(mod, resp=resp, weights=weights),
         error=function(e) NULL)
     if (!is.null(items)) {
         items$schema_version <- NULL
         items$analysis_id <- NULL
-        quality <- mod$usability$quality
+        quality <- if (reuse) mod$usability$quality else NULL
         if (is.null(quality) && !is.null(resp)) {
-            quality <- tryCatch(irtc_quality(mod, resp=resp),
+            quality <- tryCatch(irtc_quality(mod, resp=resp, weights=weights),
                 error=function(e) NULL)
         }
         if (!is.null(quality)) {
@@ -99,6 +124,11 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
             filler$item_id <- extra_items
             filler$status <- ifelse(extra_items %in% removed,
                 "dropped_no_response", "declared_not_estimated")
+            ## Keep the historical status value for downstream consumers.
+            items$drop_reason <- NA_character_
+            filler$drop_reason <- ifelse(extra_items %in% mod$usability$zero_variance_items,
+                "zero_variance", ifelse(extra_items %in% removed,
+                    "no_response", "absent_from_data"))
             items <- rbind(items, filler)
             rownames(items) <- NULL
         }
@@ -108,11 +138,9 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
     ## Norm-referenced columns (percentile, T score) are computed on the
     ## weighted sample, so they describe the population the weights represent
     ## rather than the achieved sample.
-    if (is.null(weights)) weights <- mod$pweights
     persons <- tryCatch({
         eap <- irtc_extract_eap(mod)
         n_dim <- ncol(eap)
-        pw <- irtc_prep_case_weights(weights, nrow(eap))
         pid <- if (!is.null(mod$pid)) mod$pid else seq_len(nrow(eap))
         p <- data.frame(person_id=irtc_format_id(pid),
             stringsAsFactors=FALSE)
@@ -147,6 +175,28 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
     )
     class(out) <- "irtc_results"
     out
+}
+
+irtc_validate_response_order <- function(mod, resp)
+{
+    expected <- colnames(mod$resp)
+    if (is.null(expected)) expected <- as.character(mod$item$item)
+    rows <- rownames(mod$resp)
+    if (length(dim(resp)) != 2L || nrow(resp) != nrow(mod$person) ||
+        ncol(resp) != mod$nitems ||
+        (length(expected) && !is.null(colnames(resp)) &&
+            !identical(colnames(resp), expected)) ||
+        (!is.null(rows) && !is.null(rownames(resp)) &&
+            !identical(rownames(resp), rows))) {
+        irtc_stop(code="E403",
+            en="Response dimensions or labels do not match the fitted model.",
+            zh="\u4f5c\u7b54\u6570\u636e\u7684\u7ef4\u5ea6\u6216\u6807\u7b7e\u4e0e\u62df\u5408\u6a21\u578b\u4e0d\u4e00\u81f4\u3002",
+            fix_en="Use the fitted person and item order, after cleaning.",
+            fix_zh="\u8bf7\u4f7f\u7528\u6e05\u6d17\u540e\u53c2\u4e0e\u62df\u5408\u7684\u53d7\u8bd5\u8005\u548c\u9898\u76ee\u987a\u5e8f\u3002",
+            class="irtc_error_input")
+    }
+    if (is.null(colnames(resp)) && length(expected)) colnames(resp) <- expected
+    resp
 }
 
 print.irtc_results <- function(x, lang=irtc_lang(), ...)

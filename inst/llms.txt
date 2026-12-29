@@ -49,7 +49,8 @@ on_mismatch="warn"|"error") intersects Q items with the data items
 
 ## irtc_results(mod) schema v1.2 (list of data frames; additive over 1.1)
 
-- model_info (1 row): schema_version, package_version, model, n_persons,
+- model_info (1 row): schema_version, package_version (exporter), fit_version,
+  scoring_version, scoring_revision, model, n_persons,
   n_items, n_dimensions, deviance, n_parameters, aic, bic, eap_reliability,
   iterations, dimension_names (pipe-separated; only when a Q matrix was used)
 - items (1 row per item): item_id, model, n_obs, p_value, slope_a,
@@ -58,7 +59,8 @@ on_mismatch="warn"|"error") intersects Q items with the data items
   discr_ctt, outfit, infit,
   rating (good|acceptable|review|revise), reasons_en, reasons_zh,
   advice_en, advice_zh, status (estimated|dropped_no_response|
-  declared_not_estimated), and when categories were rare:
+  declared_not_estimated), drop_reason when applicable (no_response,
+  zero_variance, absent_from_data), and when categories were rare:
   max_score_declared, max_score_observed, categories_unobserved,
   categories_collapsed, prior_dominated
 - persons (1 row per person, same order as input rows): person_id,
@@ -71,6 +73,10 @@ on_mismatch="warn"|"error") intersects Q items with the data items
 - check_issues: code, severity (error|warning|info), scope, where,
   message_en, message_zh, fix_en, fix_zh
 
+Step difficulties equate adjacent logits at -diff(AXsi)/diff(B).
+A binary item in a three-category table has only b_full. For larger
+tables use numbered b_step columns in order, up to the item's last step.
+
 ## Answer keys and category coding
 
 irtc_read(recode=TRUE, default) renumbers integer response columns to
@@ -78,14 +84,18 @@ consecutive scores from 0 (a file coded 1..5 becomes 0..4; logged as I124) and
 records the original categories in $recode_map. Write answer keys in the coding
 of the data file itself: irtc_score() translates key, partial answers and rules
 through that map. An answer absent from an item's observed responses raises
-W205 instead of silently scoring everyone wrong.
+W205 on recoded items and cannot award credit. Unnamed keys follow
+the item order after import. irtc_ctt(irtc_data, key=) uses the same map.
 
 ## Auditing an archived analysis
 
 irtc_audit_scoring(x) checks a saved analysis against the pre-1.1.2 answer-key
 defect without re-running it. x = fitted model / irtc_data / irtc_results() /
 cleaning-log data frame. $status is one of not_scored, not_affected, ok_fixed,
-affected, affected_if_before_1.1.2; $affected_items names the items to re-run
+affected, affected_if_before_1.1.2, review_required. Review older 1.1.2
+objects without a verified scoring revision for positional and missing options.
+The export version cannot establish the scoring version. Both I200 and I201
+record scoring. $affected_items names the items to check
 (empty unless the status is a risk one). Risk condition: an item was scored by
 key/rules AND its categories were renumbered (I124). Already-scored 0/1 data and
 keys on items already coded from 0 are never affected.
@@ -108,6 +118,10 @@ Typical automated repairs:
 - E501 file exists -> retry with overwrite=TRUE
 
 ## Sampling weights
+
+ID and weight column numbers refer to the original input. Delimited IDs
+are text. To change weights on pre-read irtc_data use pweights, since
+weights= is a column selector. Invalid case weights raise E410.
 
 irtc(weights=) forwards the weights to the MML estimation and to
 irtc_ctt() / irtc_itemfit() / irtc_quality() / irtc_param_table() /

@@ -27,25 +27,22 @@ irtc_audit_scoring <- function(x)
     version <- parts$version
 
     affected <- intersect(scored, recoded)
-    if (length(scored) == 0L) {
+    if (!parts$used) {
         status <- "not_scored"
-    } else if (!is.na(version) && isTRUE(tryCatch(
-        utils::compareVersion(version, irtc_audit_version_fixed) >= 0,
-        error=function(e) FALSE))) {
-        status <- "ok_fixed"
-    } else if (length(affected) > 0L) {
-        ## without a version stamp the object could predate the fix or not;
-        ## say so rather than accusing a sound analysis
-        status <- if (is.na(version)) "affected_if_before_1.1.2" else "affected"
-    } else {
+    } else if (length(affected) == 0L) {
         status <- "not_affected"
+    } else if (is.na(version)) {
+        status <- "affected_if_before_1.1.2"
+    } else if (utils::compareVersion(version, irtc_audit_version_fixed) < 0L) {
+        status <- "affected"
+    } else if (isTRUE(parts$revision >= 1L)) {
+        status <- "ok_fixed"
+    } else {
+        ## Older 1.1.2 objects did not record whether positional keys and
+        ## unobserved options were handled safely. Do not certify them.
+        status <- "review_required"
     }
-
-    ## the field names what needs re-running, so it is empty unless the
-    ## verdict is actually a risk one; the per-item detail stays in `items`
-    if (!status %in% c("affected", "affected_if_before_1.1.2")) {
-        affected <- character(0)
-    }
+    if (status == "ok_fixed") affected <- character(0)
 
     items <- data.frame(
         item=scored,
@@ -75,20 +72,27 @@ irtc_audit_extract <- function(x)
     scored <- character(0)
     version <- NA_character_
     categories <- list()
+    info <- NULL
 
     if (inherits(x, "irtc")) {
         log <- x$usability$data_log
-        scored <- x$usability$score_info$scored_items
+        info <- x$usability$score_info
+        scored <- info$scored_items
         version <- x$usability$package_version
         categories <- x$usability$recode_map
     } else if (inherits(x, "irtc_data")) {
         log <- x$log
-        scored <- x$score_info$scored_items
+        info <- x$score_info
+        scored <- info$scored_items
         version <- x$package_version
         categories <- x$recode_map
     } else if (inherits(x, "irtc_results")) {
         log <- x$cleaning_log
-        version <- x$model_info$package_version
+        ## package_version has always described the exporter, not the fit.
+        info <- x$model_info
+        version <- info$fit_version
+        scored <- attr(info, "scored_items", exact=TRUE)
+        categories <- attr(info, "recode_map", exact=TRUE)
     } else if (is.data.frame(x) &&
         all(c("code", "step") %in% colnames(x))) {
         log <- x                                   # a bare cleaning log
@@ -107,26 +111,35 @@ irtc_audit_extract <- function(x)
 
     ## items whose categories were renumbered, read back from the log; the
     ## item name is single-quoted in both language versions of the I124 entry
-    recoded <- character(0)
+    recoded <- names(categories)
+    used <- length(scored) > 0L
     if (!is.null(log) && nrow(log) > 0L) {
         i124 <- log[log$code == "I124", , drop=FALSE]
-        if (nrow(i124) > 0L) {
+        if (!length(recoded) && nrow(i124) > 0L) {
             msg <- if ("message_en" %in% colnames(i124)) i124$message_en else
                 i124[[ncol(i124)]]
             recoded <- sub("^[^']*'([^']*)'.*$", "\\1", msg)
             recoded <- recoded[nzchar(recoded) & recoded != msg]
         }
-        ## an object recorded before scoring existed still logs I200
-        if (length(scored) == 0L && any(log$code == "I200")) {
+        ## Logs without item identities give only a conservative upper bound.
+        if (!used && any(log$code %in% c("I200", "I201"))) {
+            used <- TRUE
             scored <- recoded
         }
     }
     if (is.null(scored)) scored <- character(0)
     if (is.null(categories)) categories <- list()
-    ## a fit from before 1.1.2 carries no version stamp at all
-    version <- if (length(version) != 1L) NA_character_ else
-        as.character(version)
-    list(scored=scored, recoded=recoded, version=version,
+    ## Never promote a legacy score to the version of a newer fit.
+    valid <- function(v) {
+        length(v) == 1L && !is.na(v) && grepl("^[0-9]+([.-][0-9]+)*$", v)
+    }
+    if (!valid(version)) version <- NA_character_
+    sv <- info$scoring_version
+    if (!is.na(version) && valid(sv) && utils::compareVersion(sv, version) < 0L) {
+        version <- sv
+    }
+    list(scored=scored, recoded=recoded, version=version, used=used,
+        revision=if (valid(sv)) info$scoring_revision else NULL,
         categories=categories)
 }
 
@@ -144,8 +157,8 @@ print.irtc_audit <- function(x, lang=irtc_lang(), ...)
 
     if (x$status == "ok_fixed") {
         cat(irtc_tr(
-            "\n  OK. Produced by IRTC 1.1.2 or later, where the answer key is\n  applied in the coding of the data file itself.\n",
-            "\n  \u7ed3\u8bba\uff1a\u65e0\u95ee\u9898\u3002\u7531 IRTC 1.1.2 \u53ca\u4ee5\u540e\u7684\u7248\u672c\u4ea7\u51fa\uff0c\n  \u7b54\u6848\u952e\u6309\u6570\u636e\u6587\u4ef6\u81ea\u8eab\u7684\u7f16\u7801\u5e94\u7528\u3002\n",
+            "\n  OK. The recorded scoring revision uses original option codes.\n",
+            "\n  \u8ba1\u5206\u8bb0\u5f55\u786e\u8ba4\u4f7f\u7528\u4e86\u539f\u59cb\u9009\u9879\u7f16\u7801\u3002\n",
             lang))
     } else if (x$status == "not_scored") {
         cat(irtc_tr(
@@ -160,14 +173,16 @@ print.irtc_audit <- function(x, lang=irtc_lang(), ...)
     } else {
         if (x$status == "affected") {
             cat(irtc_tr(
-                "\n  AFFECTED. These items were scored against a key while their\n  categories had been renumbered, so the key selected the wrong\n  option. Re-run the analysis with IRTC 1.1.2 or later.\n",
-                "\n  \u7ed3\u8bba\uff1a\u53d7\u5f71\u54cd\u3002\u4ee5\u4e0b\u9898\u76ee\u5728\u7c7b\u522b\u88ab\u91cd\u7f16\u7801\u540e\u53c8\u6309\u7b54\u6848\u952e\u8ba1\u5206\uff0c\n  \u7b54\u6848\u952e\u5b9e\u9645\u4f5c\u7528\u5728\u4e86\u9519\u8bef\u7684\u9009\u9879\u4e0a\u3002\u8bf7\u7528 IRTC 1.1.2 \u53ca\u4ee5\u540e\n  \u7684\u7248\u672c\u91cd\u8dd1\u8be5\u5206\u6790\u3002\n",
-                lang))
+                "\n  AFFECTED. Re-score these items from the original responses.\n",
+                "\n  \u53d7\u5f71\u54cd\u3002\u8bf7\u4f7f\u7528\u539f\u59cb\u4f5c\u7b54\u91cd\u65b0\u8ba1\u5206\u3002\n", lang))
+        } else if (x$status == "review_required") {
+            cat(irtc_tr(
+                "\n  REVIEW. Verify positional keys and unobserved options against the original data.\n",
+                "\n  \u9700\u590d\u6838\u3002\u8bf7\u5bf9\u7167\u539f\u59cb\u6570\u636e\u68c0\u67e5\u4f4d\u7f6e\u7b54\u6848\u952e\u548c\u65e0\u4eba\u9009\u62e9\u7684\u9009\u9879\u3002\n", lang))
         } else {
             cat(irtc_tr(
-                "\n  AT RISK. These items were scored against a key while their\n  categories had been renumbered. The recording version is not\n  known: if this analysis was run with IRTC 1.1.1 or earlier the\n  key selected the wrong option and it must be re-run; from 1.1.2\n  on it is correct.\n",
-                "\n  \u7ed3\u8bba\uff1a\u5b58\u5728\u98ce\u9669\u3002\u4ee5\u4e0b\u9898\u76ee\u5728\u7c7b\u522b\u88ab\u91cd\u7f16\u7801\u540e\u53c8\u6309\u7b54\u6848\u952e\u8ba1\u5206\uff0c\n  \u4f46\u65e0\u6cd5\u786e\u8ba4\u4ea7\u51fa\u7248\u672c\uff1a\u82e5\u8be5\u5206\u6790\u7531 IRTC 1.1.1 \u53ca\u4ee5\u524d\u7684\n  \u7248\u672c\u8dd1\u51fa\uff0c\u5219\u7b54\u6848\u952e\u4f5c\u7528\u5728\u4e86\u9519\u8bef\u9009\u9879\u4e0a\uff0c\u5fc5\u987b\u91cd\u8dd1\uff1b\n  1.1.2 \u53ca\u4ee5\u540e\u7684\u7248\u672c\u5219\u65e0\u95ee\u9898\u3002\n",
-                lang))
+                "\n  AT RISK. The original version is unknown. Check the key or rules against the raw responses.\n",
+                "\n  \u5b58\u5728\u98ce\u9669\u3002\u539f\u59cb\u7248\u672c\u672a\u77e5\uff0c\u8bf7\u5bf9\u7167\u539f\u59cb\u4f5c\u7b54\u6838\u5b9e\u7b54\u6848\u952e\u6216\u8ba1\u5206\u89c4\u5219\u3002\n", lang))
         }
         aff <- x$items[x$items$categories_renumbered, , drop=FALSE]
         print(aff, row.names=FALSE)

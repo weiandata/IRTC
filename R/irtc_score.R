@@ -55,6 +55,8 @@ irtc_score <- function(resp, key=NULL, rules=NULL, na_as_wrong=FALSE,
         rules <- irtc_score_read_rules(rules, sheet=sheet)
     }
 
+    ## Resolve positional keys before the per-item translation.
+    if (is.null(rules)) key <- irtc_score_bind_key(resp, key)
     if (!is.null(recode_map)) {
         tr <- irtc_score_apply_recode(key, partial_map, rules, recode_map)
         key <- tr$key
@@ -76,6 +78,8 @@ irtc_score <- function(resp, key=NULL, rules=NULL, na_as_wrong=FALSE,
             partial_items=p_items)
     }
 
+    score_info$scoring_version <- as.character(utils::packageVersion("IRTC"))
+    score_info$scoring_revision <- 1L
     if (is_irtc_data) {
         data_obj$resp <- scored$resp
         data_obj$log <- rbind(data_obj$log, scored$log)
@@ -109,8 +113,9 @@ irtc_score_recode_answer <- function(item, answers, map, unmatched)
         unmatched <- c(unmatched, stats::setNames(
             list(as.character(answers)[bad]), item))
     }
-    out <- as.character(answers)
-    out[!is.na(idx)] <- as.character(idx[!is.na(idx)] - 1L)
+    ## A raw code absent from the map can itself be a valid zero-based
+    ## index. Keep it missing so it cannot match an observed response.
+    out <- as.character(idx - 1L)
     list(answers=out, unmatched=unmatched)
 }
 
@@ -136,8 +141,10 @@ irtc_score_apply_recode <- function(key, partial, rules, map)
     if (!is.null(rules)) {
         rules <- as.data.frame(rules, stringsAsFactors=FALSE)
         if (all(c("item", "response") %in% colnames(rules))) {
+            rules$item <- as.character(rules$item)
+            rules$response <- as.character(rules$response)
             for (item in intersect(unique(rules$item), names(map))) {
-                sel <- rules$item == item
+                sel <- rules$item %in% item
                 r <- irtc_score_recode_answer(item, rules$response[sel], map,
                     unmatched)
                 rules$response[sel] <- r$answers
@@ -183,7 +190,7 @@ irtc_score_rules_multi <- function(rules)
 {
     rules <- as.data.frame(rules, stringsAsFactors=FALSE)
     if (!all(c("item", "score") %in% colnames(rules))) return(character(0))
-    sc <- suppressWarnings(as.numeric(rules$score))
+    sc <- suppressWarnings(as.numeric(as.character(rules$score)))
     items <- unique(rules$item)
     multi <- vapply(items, function(it) {
         max(sc[rules$item == it], na.rm=TRUE) >= 2
@@ -204,9 +211,8 @@ irtc_score_normalize <- function(x)
     toupper(x)
 }
 
-irtc_score_key <- function(resp, key, na_as_wrong=FALSE, partial=NULL)
+irtc_score_bind_key <- function(resp, key)
 {
-    log <- irtc_log_new()
     key <- unlist(key)
     if (is.null(names(key)) || !any(nzchar(names(key)))) {
         if (length(key) != ncol(resp)) {
@@ -235,6 +241,12 @@ irtc_score_key <- function(resp, key, na_as_wrong=FALSE, partial=NULL)
             fix_zh="\u8bf7\u6838\u5bf9\u6570\u636e\u5217\u540d colnames() \u4e0e names(key) \u662f\u5426\u4e00\u81f4\u3002",
             class="irtc_error_scoring", data=list(items=unknown))
     }
+    key
+}
+
+irtc_score_key <- function(resp, key, na_as_wrong=FALSE, partial=NULL)
+{
+    log <- irtc_log_new()
     ## as.character() inside the normaliser drops names; restore them
     key_norm <- irtc_score_normalize(key)
     names(key_norm) <- names(key)
@@ -248,12 +260,12 @@ irtc_score_key <- function(resp, key, na_as_wrong=FALSE, partial=NULL)
             ## partial credit: full answer = 2, partial answer = 1, other 0
             p_norm <- irtc_score_normalize(p_ans)
             scored <- ifelse(is.na(col), NA_real_,
-                ifelse(col == key_norm[[item]], 2,
+                ifelse(col %in% key_norm[[item]], 2,
                     ifelse(col %in% p_norm, 1, 0)))
             n_partial <- n_partial + 1L
         } else {
             scored <- ifelse(is.na(col), NA_real_,
-                as.numeric(col == key_norm[[item]]))
+                as.numeric(col %in% key_norm[[item]]))
         }
         if (na_as_wrong) scored[is.na(scored)] <- 0
         resp[[item]] <- scored
@@ -288,7 +300,8 @@ irtc_score_rules <- function(resp, rules)
                 "response=c(\"A\",\"B\"), score=c(2,1))\u3002"),
             class="irtc_error_scoring")
     }
-    rules$score <- suppressWarnings(as.numeric(rules$score))
+    rules$item <- as.character(rules$item)
+    rules$score <- suppressWarnings(as.numeric(as.character(rules$score)))
     if (anyNA(rules$score)) {
         irtc_stop(code="E206",
             en="Column 'score' in 'rules' contains non-numeric values.",
@@ -314,7 +327,7 @@ irtc_score_rules <- function(resp, rules)
         map_from <- irtc_score_normalize(sub$response)
         col <- irtc_score_normalize(resp[[item]])
         col[col %in% c("NA", "")] <- NA_character_
-        idx <- match(col, map_from)
+        idx <- match(col, map_from, incomparables=NA_character_)
         miss <- !is.na(col) & is.na(idx)
         if (any(miss)) {
             unmatched <- c(unmatched, paste0(item, ": ",

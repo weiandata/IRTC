@@ -36,36 +36,14 @@ irtc_itemfit <- function(mod, resp=NULL, weights=NULL)
             fix_zh="\u8bf7\u8c03\u7528 irtc_itemfit(mod, resp=\u4f60\u7684\u6570\u636e)\u3002",
             class="irtc_error_input")
     }
-    resp <- as.matrix(as.data.frame(resp))
+    resp <- as.matrix(irtc_validate_response_order(mod, resp))
     theta <- irtc_extract_eap(mod)
-    if (nrow(theta) != nrow(resp)) {
-        irtc_stop(code="E403",
-            en=paste0("'resp' has ", nrow(resp), " rows but the model has ",
-                nrow(theta), " persons."),
-            zh=paste0("'resp' \u6709 ", nrow(resp), " \u884c\uff0c\u4f46\u6a21\u578b\u4e2d\u6709 ",
-                nrow(theta), " \u4e2a\u6837\u672c\u3002"),
-            fix_en="Pass the same data set that the model was fitted on.",
-            fix_zh="\u8bf7\u4f20\u5165\u4e0e\u6a21\u578b\u4f30\u8ba1\u65f6\u76f8\u540c\u7684\u6570\u636e\u3002",
-            class="irtc_error_input")
-    }
-    ## after the shape checks, so a mismatched 'resp' reports the shape problem
-    ## rather than a downstream weight-length error
     if (is.null(weights)) weights <- mod$pweights
     w_all <- irtc_prep_case_weights(weights, nrow(resp))
     AXsi <- irtc_extract_axsi(mod)
     B <- mod$B
     n_items <- dim(B)[1L]
     maxK <- dim(B)[2L]
-    if (ncol(resp) != n_items) {
-        irtc_stop(code="E403",
-            en=paste0("'resp' has ", ncol(resp), " columns but the model has ",
-                n_items, " items."),
-            zh=paste0("'resp' \u6709 ", ncol(resp), " \u5217\uff0c\u4f46\u6a21\u578b\u4e2d\u6709 ",
-                n_items, " \u4e2a\u9898\u76ee\u3002"),
-            fix_en="Pass the same data set that the model was fitted on.",
-            fix_zh="\u8bf7\u4f20\u5165\u4e0e\u6a21\u578b\u4f30\u8ba1\u65f6\u76f8\u540c\u7684\u6570\u636e\u3002",
-            class="irtc_error_input")
-    }
 
     outfit <- infit <- outfit_t <- infit_t <- rep(NA_real_, n_items)
     for (j in seq_len(n_items)) {
@@ -157,9 +135,8 @@ irtc_item_loading <- function(B)
 ## so callers keep their default dim1/dim2 labels.
 irtc_dim_names <- function(mod, n_dim)
 {
-    q <- mod$usability$q
-    if (is.null(q) || is.null(q$Q)) return(NULL)
-    nm <- colnames(q$Q)
+    nm <- mod$usability$dimension_names
+    if (is.null(nm)) nm <- colnames(mod$usability$q$Q)
     if (is.null(nm) || length(nm) != n_dim) return(NULL)
     ## make the names safe and unique for use as column-name components
     nm <- make.unique(make.names(nm))

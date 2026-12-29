@@ -53,6 +53,14 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
 
     ## --- read and clean ----------------------------------------------------
     if (inherits(data, "irtc_data")) {
+        if (!is.null(id) || !is.null(weights)) {
+            irtc_stop(code=if (!is.null(id)) "E106" else "E109",
+                en="Column selectors apply to the original table, before irtc_read().",
+                zh="\u5217\u9009\u62e9\u53c2\u6570\u9002\u7528\u4e8e\u8bfb\u5165\u524d\u7684\u539f\u59cb\u8868\u683c\u3002",
+                fix_en="Set id and weights in irtc_read(), or pass pweights for the retained rows.",
+                fix_zh="\u8bf7\u5728 irtc_read() \u4e2d\u6307\u5b9a id \u548c weights\uff0c\u6216\u7528 pweights \u6307\u5b9a\u4fdd\u7559\u884c\u7684\u6743\u91cd\u3002",
+                class="irtc_error_data_format")
+        }
         data_obj <- data
     } else {
         data_obj <- irtc_read(data, sheet=sheet, id=id, weights=weights,
@@ -65,6 +73,17 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
     }
 
     ## --- Q matrix: read and align against the data ---------------------------
+    dots <- list(...)
+    if (!is.null(q) && !is.null(dots$Q)) {
+        irtc_warn(code="W419",
+            en=paste0("Both 'q' and an explicit 'Q' argument were ",
+                "supplied; using 'Q' and ignoring 'q'."),
+            zh=paste0("\u540c\u65f6\u63d0\u4f9b\u4e86 'q' \u548c\u663e\u5f0f\u7684 'Q' \u53c2\u6570\uff1b\u5c06\u4f7f\u7528 'Q'\uff0c\u5ffd\u7565 'q'\u3002"),
+            fix_en="Supply only one of the two.",
+            fix_zh="\u8bf7\u53ea\u63d0\u4f9b\u5176\u4e2d\u4e00\u4e2a\u3002",
+            class="irtc_warning_estimation")
+        q <- NULL
+    }
     qobj <- NULL
     q_only_items <- character(0)
     if (!is.null(q)) {
@@ -167,7 +186,6 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
 
     ## --- rare / unobserved score categories ----------------------------------
     rare_categories <- match.arg(rare_categories)
-    dots <- list(...)
     custom_design <- ("A" %in% names(dots)) ||
         (model %in% c("PCM2", "RSM")) ||
         (!is.null(dots$constraint) && !identical(dots$constraint, "cases"))
@@ -182,7 +200,7 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
     pid <- data_obj$pid
     fit_fun <- if (model %in% c("2PL", "GPCM")) irtc.mml.2pl else irtc.mml
     fit_args <- c(list(resp=resp, irtmodel=model, pid=pid, verbose=verbose),
-        list(...))
+        dots)
     if (!is.null(rare$fit_extra)) {
         fx <- rare$fit_extra
         if (!is.null(fx$xsi.fixed)) {
@@ -203,21 +221,11 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
         }
     }
     if (!is.null(qobj)) {
-        if ("Q" %in% names(fit_args)) {
-            irtc_warn(code="W419",
-                en=paste0("Both 'q' and an explicit 'Q' argument were ",
-                    "supplied; using 'Q' and ignoring 'q'."),
-                zh=paste0("\u540c\u65f6\u63d0\u4f9b\u4e86 'q' \u548c\u663e\u5f0f\u7684 'Q' \u53c2\u6570\uff1b\u5c06\u4f7f\u7528 'Q'\uff0c\u5ffd\u7565 'q'\u3002"),
-                fix_en="Supply only one of the two.",
-                fix_zh="\u8bf7\u53ea\u63d0\u4f9b\u5176\u4e2d\u4e00\u4e2a\u3002",
-                class="irtc_warning_estimation")
-        } else {
-            ## items dropped just above must leave the Q matrix as well
-            fit_args$Q <- qobj$Q[colnames(resp), , drop=FALSE]
-        }
+        fit_args$Q <- qobj$Q[colnames(resp), , drop=FALSE]
     }
+    weight_source <- if (is.null(dots$pweights)) "none" else "pweights"
     if (!is.null(data_obj$weights)) {
-        if ("pweights" %in% names(fit_args)) {
+        if (!is.null(fit_args$pweights)) {
             irtc_warn(code="W418",
                 en=paste0("Both a weights column (from the data) and an ",
                     "explicit 'pweights' argument were supplied; using ",
@@ -227,8 +235,17 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
                 fix_zh="\u8bf7\u53ea\u63d0\u4f9b\u5176\u4e2d\u4e00\u79cd\u6743\u91cd\u3002",
                 class="irtc_warning_estimation")
         } else {
+            weight_source <- "column"
             fit_args$pweights <- data_obj$weights
         }
+    }
+    if (!is.null(fit_args$pweights)) {
+        pw <- fit_args$pweights
+        keep <- data_obj$rows_kept
+        if (!is.null(keep) && length(pw) == length(keep) && is.null(dim(pw))) {
+            pw <- pw[keep]
+        }
+        fit_args$pweights <- irtc_prep_case_weights(pw, nrow(resp), normalize=FALSE)
     }
     mod <- tryCatch(
         do.call(fit_fun, fit_args),
@@ -250,11 +267,15 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
     )
 
     ## --- enrich with usability results ---------------------------------------
+    removed <- union(bad_items, data_obj$empty_items)
+    constant <- check_obj$issues$where[check_obj$issues$code == "W310"]
     usability <- list(model=model, data_log=data_obj$log,
-        check=check_obj, removed_items=bad_items, q=qobj,
-        q_only_items=q_only_items,
+        check=check_obj, removed_items=removed, zero_variance_items=constant,
+        q=qobj, dimension_names=colnames(fit_args$Q),
+        q_only_items=setdiff(q_only_items, removed),
         score_info=data_obj$score_info,
-        weights=data_obj$weights,
+        weights=fit_args$pweights, input_weights=data_obj$weights,
+        weight_source=weight_source,
         rare_categories=rare$info,
         rare_mode=rare_categories,
         ## stamped so that a saved fit can be audited later: whether the

@@ -61,6 +61,19 @@ three file paths (\code{quality}, \code{parameters}, \code{ability}).
 \code{irtc_param_table} and \code{irtc_person_table} return the underlying
 data frames and work without \pkg{openxlsx}.
 
+When supplying \code{resp}, keep the fitted person and item order.
+The quality and parameter sheets both use these responses. Inconsistent
+dimensions or labels raise \code{E403}.
+
+Step difficulties solve equality of adjacent category logits, using
+the negative difference in intercepts divided by the difference in
+slopes. With up to three categories, \code{b_partial} and \code{b_full}
+mark entry into partial and full credit. A binary item in this table
+uses only \code{b_full}. With more categories, \code{b_step1} and
+subsequent numbered columns follow the score order. Equal adjacent
+slopes give an undefined boundary (\code{NA}). For composite loadings
+the boundary is along equal abilities on all dimensions.
+
 For a multidimensional model \code{irtc_param_table} adds a
 \code{dimension} column naming the latent dimension each item loads on
 (from the Q-matrix column headers when available), and \code{n_loadings},

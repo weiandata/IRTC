@@ -17,6 +17,10 @@ alignment, unobserved-category collapses, dropped items, scoring
 summary, and - for \code{"stat"}/\code{"survey"} - the full cleaning
 log), detailed for statisticians and condensed for other audiences.
 
+The weights summary describes the sampling weights used for fitting,
+including an explicit \code{pweights} override. Supplying \code{resp}
+refreshes the quality and fit tables in fitted sample order.
+
 HTML reports are fully self-contained single files (images embedded);
 Word reports require the optional \pkg{officer} package.
 }

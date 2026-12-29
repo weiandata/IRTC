@@ -19,13 +19,16 @@ irtc_ctt(x, key = NULL, weights = NULL)
     \code{irtc} model (its stored response data are used). For the print
     method: an \code{irtc_ctt} object.}
 \item{key}{An optional answer key; raw responses are scored first via
-    \code{\link{irtc_score}}.}
+    \code{\link{irtc_score}}. For an \code{irtc_data} object use the
+    original response codes, including for unnamed keys.}
 \item{weights}{Optional case (sampling) weights, one per person. All
     statistics -- item means, difficulties, item-rest correlations and
     Cronbach's alpha -- are then computed on the weighted sample, which is
     what a complex-sample survey needs so that the classical statistics
     describe the same population as the weighted IRT estimates. Constant
-    weights reproduce the unweighted results exactly.}
+    weights reproduce the unweighted results exactly. By default an
+    \code{irtc_data} object supplies its imported weights and a fitted
+    model supplies its fitting weights.}
 \item{lang}{Output language, \code{"zh"} or \code{"en"}.}
 \item{\dots}{Ignored.}
 }

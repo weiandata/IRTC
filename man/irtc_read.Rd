@@ -34,11 +34,14 @@ irtc_read(x, sheet = 1, id = NULL, weights = NULL,
     as the person ID; the rest are set aside. If \code{NULL} and
     \code{guess_id} is \code{TRUE}, common ID column names (\code{id},
     \code{pid}, student number, name, etc., in English and Chinese) are
-    detected automatically.}
+    detected automatically. In delimited files these identifier columns
+    are read as text, preserving leading zeros. Both ID and weight
+    indices refer to the original columns.}
 \item{missing_codes}{Numeric codes recoded to \code{NA}. Negative codes are
     always treated as missing; a positive code is only recoded in a column
     when it lies clearly above the observed response range, which protects
-    e.g. a legitimate score of 99 on a 0-100 scale.}
+    e.g. a legitimate score of 99 on a 0-100 scale. The range is computed
+    after excluding all candidate missing codes, in any order.}
 \item{na_strings}{Strings treated as missing in text columns.}
 \item{weights}{Sampling weight column, by name or index. If \code{NULL}
     and \code{guess_weights} is \code{TRUE}, common weight column names
@@ -46,7 +49,7 @@ irtc_read(x, sheet = 1, id = NULL, weights = NULL,
     \zh{样本权重}{\\u6837\\u672c\\u6743\\u91cd}, etc., in English and
     Chinese) are detected automatically. The column is set
     aside as \code{$weights} and later used as \code{pweights} by
-    \code{\link{irtc}}. Weights must be positive numbers; missing weights
+    \code{\link{irtc}}. Weights must be finite positive numbers; missing weights
     are set to 1 with a warning.}
 \item{guess_id}{Logical: detect the person ID column automatically?}
 \item{guess_weights}{Logical: detect the weight column automatically?}
