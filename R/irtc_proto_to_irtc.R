@@ -86,12 +86,13 @@ irtc_proto_build_object <- function(z, dim_of, maxK, resp, CALL = NULL,
   for (d in 1:D) person[[paste0("SD.EAP.Dim", d)]] <- eap_sd[, d]
   EAP.rel <- z$EAP.rel; if (is.null(EAP.rel)) EAP.rel <- rep(NA_real_, D)
 
-  res <- list(xsi = xsi, beta = matrix(0, 1, D), variance = Sigma, item = item,
+  res <- list(xsi = xsi, beta = z$beta, Y = z$Y, variance = Sigma, item = item,
               item_irt = NULL, person = person, EAP.rel = EAP.rel,
               A = NULL, B = B, AXsi = NULL, nitems = I, maxK = maxK, nstud = N,
               ndim = D, deviance = dev, ic = ic, control = control,
-              irtmodel = irtmodel, iter = z$iter, printxsi = FALSE, G = 1L,
-              groups = 1L, formulaA = NULL, CALL = CALL, nnodes = NA, YSD = FALSE,
+              irtmodel = irtmodel, iter = z$iter, printxsi = FALSE, G = z$G,
+              groups = if (is.null(z$groups)) 1L else z$groups, group = z$group,
+              formulaA = NULL, CALL = CALL, nnodes = z$nodes_full, YSD = !is.null(Y),
               pid = pid, pweights = pweight, resp = resp)
   class(res) <- "irtc"
   res
@@ -130,8 +131,8 @@ irtc_proto_run_and_build <- function(resp, dim_of, maxK = 2L, Q = 21L,
                                  irtmodel = irtmodel, control = control, pid = pid, Y = Y)
   obj$a <- z$a                                  # keep engine-natural slopes for checks
   obj$regularization <- z$regularization
-  obj$beta <- z$beta; obj$n_eff <- z$n_eff
-  obj$gmean <- z$gmean; obj$G <- z$G
+  obj$n_eff <- z$n_eff
+  obj$gmean <- z$gmean
   obj$accuracy_report <- report
   obj
 }

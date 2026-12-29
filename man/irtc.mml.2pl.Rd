@@ -28,7 +28,9 @@ irtc.mml.2pl(resp, Y = NULL, group = NULL, irtmodel = "2PL",
 \item{Y}{Optional covariate matrix for the latent regression.}
 \item{group}{Optional integer vector of group identifiers for multiple groups.}
 \item{irtmodel}{The estimated model: one of \code{"2PL"}, \code{"GPCM"}, \code{"GPCM.design"}, \code{"2PL.groups"}, \code{"GPCM.groups"}.}
-\item{formulaY}{Optional formula for the latent regression (with \code{dataY}).}
+\item{formulaY}{Optional formula for the latent regression (with \code{dataY}).
+It takes precedence over \code{Y}. Both engines use the same predictors
+with the formula intercept removed. Supply complete, row-aligned data.}
 \item{dataY}{Optional covariate data frame used with \code{formulaY}.}
 \item{ndim}{Number of latent dimensions (when no \code{Q}/\code{B} is given).}
 \item{pid}{Optional vector of person identifiers.}
@@ -95,6 +97,16 @@ equivalent to \code{irtmodel = "2PL"}: with two categories the generalised
 partial credit model reduces to the two-parameter logistic. Switching to
 \code{"GPCM"} therefore does not by itself change the model; only
 \code{ndim} / \code{Q} do.
+}
+\section{Routing and groups}{
+Automatic routing uses the grid engine for fixed or initial parameters,
+free latent variances, custom variance functions, ridge regression and
+stochastic nodes. Explicit streaming rejects incompatible specifications.
+Use \code{xsi.fixed} for fixed thresholds. Threshold priors are unsupported
+in these slope models. A grouped streaming fit stores one-based \code{group}
+codes into \code{groups}, a covariance matrix per group and, in the absence
+of predictors, group means in \code{gmean}. With covariates the mean is
+\code{Y} times \code{beta}. Include any desired group contrasts in the design.
 }
 \section{Mixed-category GPCM}{
 When GPCM items have different observed maximum scores, estimation uses the

@@ -51,13 +51,36 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
 
     method <- match.arg(method)
     routing_people <- nrow(resp)
+    if (!is.null(formulaY)) formulaY <- stats::as.formula(formulaY)
+    Y <- irtc_regression_design(Y, formulaY, dataY, routing_people)
+    if ((!is.null(group) && (length(group) != routing_people || anyNA(group))) ||
+        (!is.null(pweights) && (length(pweights) != routing_people ||
+            any(!is.finite(pweights)) || any(pweights < 0) || sum(pweights) <= 0))) {
+        irtc_stop(code="E412",
+            en="Check group and pweights for incorrect length, missing values or invalid weights.",
+            zh="\u8bf7\u68c0\u67e5\u5206\u7ec4\u548c\u6743\u91cd\u7684\u957f\u5ea6\u3001\u7f3a\u5931\u503c (missing values)\u53ca\u6743\u91cd\u6709\u6548\u6027\u3002",
+            fix_en="Supply one group and one finite nonnegative weight per row with positive total weight.",
+            fix_zh="\u8bf7\u4e3a\u6bcf\u884c\u63d0\u4f9b\u6709\u6548\u5206\u7ec4\u548c\u6709\u9650\u975e\u8d1f\u6743\u91cd\uff0c\u4e14\u603b\u6743\u91cd\u987b\u4e3a\u6b63\u3002",
+            class="irtc_error_estimation")
+    }
+    if (!is.null(con$prior_list_xsi)) {
+        irtc_stop(code="E413",
+            en="The 2PL and GPCM engines do not estimate threshold priors.",
+            zh="2PL \u548c GPCM \u5f15\u64ce\u4e0d\u652f\u6301\u9608\u503c\u5148\u9a8c\u3002",
+            fix_en="Use xsi.fixed for fixed thresholds or irtc.mml for PCM priors.",
+            fix_zh="\u56fa\u5b9a\u9608\u503c\u8bf7\u4f7f\u7528 xsi.fixed\uff0cPCM \u5148\u9a8c\u8bf7\u4f7f\u7528 irtc.mml\u3002",
+            class="irtc_error_estimation")
+    }
     routing_items <- ncol(resp)
     routing_maxK <- max(resp, na.rm=TRUE) + 1L
     routing_nodes <- length(con$nodes)
     advanced_specification <- (
         !is.null(A) || !is.null(B) || !is.null(B.fixed) ||
         !is.null(est.slopegroups) || !is.null(E) || !is.null(xsi.fixed) ||
-        !is.null(variance.fixed)
+        !is.null(variance.fixed) || !is.null(variance.inits) || est.variance ||
+        !is.null(xsi.inits) || !is.null(beta.fixed) || !is.null(beta.inits) ||
+        !is.null(userfct.variance) || !is.null(variance.Npars) ||
+        !is.null(gamma.init) || !item.elim || snodes > 0 || ridge != 0
     )
     has_covariates <- !is.null(Y) || !is.null(group) || !is.null(pweights)
     model_supported_by_streaming <- irtmodel %in% c("2PL", "GPCM")
@@ -87,9 +110,9 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     }
 
     pattern_count <- 1L
-    if (has_covariates && simple_structure) {
+    if ((!is.null(Y) || !is.null(group)) && simple_structure) {
         routing_Y <- if (!is.null(Y)) {
-            round(as.matrix(Y), 6)
+            round(Y, 8)
         } else {
             matrix(0, routing_people, 1)
         }
@@ -114,25 +137,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     }
 
     if (grid_routing$engine == "streaming") {
-        if (!is.null(Y) && anyNA(Y)) {
-            stop(
-                "Y contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-        if (!is.null(group) && anyNA(group)) {
-            stop(
-                "group contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-        if (!is.null(pweights) && anyNA(pweights)) {
-            stop(
-                "pweights contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-
         streaming_tolerance <- list()
         for (metric in c("deviance", "eap", "moment", "par")) {
             tolerance_name <- paste0("tol_", metric)
@@ -164,6 +168,8 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             reg=con$reg, CALL=CALL, control=con, pid=pid
         )
         result$routing <- grid_routing
+        result$formulaY <- formulaY
+        result$Q <- Q
         if (verbose) {
             cat(sprintf(
                 "[irtc] engine: %s (%s)\n",
@@ -270,14 +276,13 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     var.indices <- group_result$var.indices
 
     regression_result <- irtc_mml_inits_beta(
-        Y=Y, formulaY=formulaY, dataY=dataY, G=G, group=group,
+        Y=Y, formulaY=NULL, dataY=NULL, G=G, group=group,
         groups=groups, nstud=nstud, pweights=pweights, ridge=ridge,
         beta.fixed=beta.fixed, xsi.fixed=xsi.fixed, constraint="cases",
         ndim=ndim, beta.inits=beta.inits
     )
     Y <- regression_result$Y
     nullY <- regression_result$nullY
-    formulaY <- regression_result$formulaY
     nreg <- regression_result$nreg
     W <- regression_result$W
     YYinv <- regression_result$YYinv

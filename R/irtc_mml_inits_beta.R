@@ -5,17 +5,35 @@
 
 ## File Name: irtc_mml_inits_beta.R
 
+irtc_regression_design <- function(Y, formulaY, dataY, nstud)
+{
+    if (!is.null(formulaY)) {
+        formulaY <- stats::as.formula(formulaY)
+        frame <- stats::model.frame(formulaY, dataY, na.action=stats::na.pass)
+        design <- stats::model.matrix(formulaY, frame)
+        Y <- design[, attr(design, "assign") != 0L, drop=FALSE]
+    }
+    if (is.null(Y)) return(NULL)
+    Y <- as.matrix(Y)
+    if (nrow(Y) != nstud || !is.numeric(Y) || any(!is.finite(Y))) {
+        irtc_stop(code="E412",
+            en="Y must have one numeric row per respondent and no missing values or infinities.",
+            zh="Y \u5fc5\u987b\u6bcf\u4eba\u4e00\u884c\u4e14\u4e3a\u6709\u9650\u6570\u503c\uff0c\u4e0d\u80fd\u5305\u542b\u7f3a\u5931\u503c (missing values)\u3002",
+            fix_en="Align Y or dataY with the response rows and check the covariates.",
+            fix_zh="\u8bf7\u5c06 Y \u6216 dataY \u4e0e\u4f5c\u7b54\u884c\u5bf9\u9f50\u5e76\u68c0\u67e5\u534f\u53d8\u91cf\u3002",
+            class="irtc_error_estimation")
+    }
+    if (ncol(Y)) Y else NULL
+}
+
 irtc_mml_inits_beta <- function(Y, formulaY, dataY, G, group, groups, nstud,
         pweights, ridge, beta.fixed, xsi.fixed, constraint, ndim, beta.inits)
 {
-    nullY <- is.null(Y)
-
     if (!is.null(formulaY)) {
         formulaY <- stats::as.formula(formulaY)
-        Y <- stats::model.matrix(formulaY, dataY)[, -1]
-        nullY <- FALSE
+        Y <- irtc_regression_design(Y, formulaY, dataY, nstud)
     }
-
+    nullY <- is.null(Y)
     if (!nullY) {
         Y <- as.matrix(Y)
         nreg <- ncol(Y)

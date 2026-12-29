@@ -219,8 +219,15 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
 
   #--- weights, groups (SP5.2)
   wprep <- irtc_proto_prep_weights(pweights, N); w <- wprep$w; n_eff <- wprep$n_eff
-  group0 <- if (is.null(group)) integer(N) else as.integer(as.factor(group)) - 1L
-  G <- length(unique(group0))
+  grouping <- irtc_mml_inits_groups(group)
+  group0 <- if (is.null(group)) integer(N) else grouping$group - 1L
+  G <- grouping$G
+  if (G > 1L && any(rowsum(w, group0) <= 0)) {
+    irtc_stop(code="E412", en="A group has zero total weight.",
+              zh="\u67d0\u7ec4\u7684\u603b\u6743\u91cd\u4e3a\u96f6\u3002",
+              fix_en="Check the weights in each group.",
+              fix_zh="\u8bf7\u68c0\u67e5\u5404\u7ec4\u7684\u6743\u91cd\u3002", class="irtc_error_estimation")
+  }
   beta <- if (is.null(Y)) NULL else matrix(0, ncol(Y), D)
   general <- (G > 1) || !is.null(Y)
   Sigma_list <- replicate(G, diag(D), simplify = FALSE)
@@ -296,8 +303,9 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
     Slist <- lapply(seq_len(G), function(g) {
       if (!is.null(Y)) {
         idx <- which(group0 == (g - 1L))
-        sb <- crossprod(Y[idx, , drop = FALSE], w[idx] * E$eap[idx, , drop = FALSE])
-        (Mg_list[[g]] - crossprod(sb, beta)) / E$wsum[g]
+        mu_g <- Y[idx, , drop = FALSE] %*% beta
+        cross <- crossprod(mu_g, w[idx] * E$eap[idx, , drop = FALSE])
+        (Mg_list[[g]] - cross - t(cross) + crossprod(mu_g, w[idx] * mu_g)) / E$wsum[g]
       } else {
         Mg_list[[g]] / E$wsum[g] - outer(gmean[g, ], gmean[g, ])
       }
@@ -365,7 +373,8 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
   list(a = z$a, b = z$b, Sigma = Sigma_out, deviance = dev, iter = it,
        eap = eap, eap_sd = eap_sd, EAP.rel = EAP.rel, pweights = w,
        beta = beta, gmean = gmean, n_eff = n_eff,
-       G = G, group_structure = group_structure,
+       G = G, group = grouping$group, groups = grouping$groups, Y = Y,
+       group_structure = group_structure,
        nodes_full = nodes_full, nodes_kept = nodes_kept, keep = keep_final,
        mass_budget = mass_budget, fast = fast, nodes = x,
        regularization = list(active = reg_active, slope_penalty = rg$slope_penalty,

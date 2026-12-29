@@ -17,6 +17,10 @@
   Refit models with prior penalties. Prior mode retains internal gaps in
   unkeyed zero-based PCM and GPCM scores from 0 to 29.
 
+* Resolve regression formulas before routing, use grid estimation for
+  grid-only options and retain group labels, codes, means and covariance
+  matrices in streaming summaries. Refit previously ignored designs.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,
