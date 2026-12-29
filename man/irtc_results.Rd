@@ -26,6 +26,12 @@ dimension names when available), \code{cleaning_log} and
 \code{\link{irtc}}). Schema 1.2 is additive over 1.1: existing column
 names and meanings are unchanged.
 
+In \code{model_info}, \code{package_version} identifies the exporter.
+The separate \code{fit_version}, \code{scoring_version} and
+\code{scoring_revision} fields retain the recorded provenance, with
+\code{NA} for missing stamps. Save the R object with \code{saveRDS}
+to preserve the exact scored item set and original codes for auditing.
+
 Sampling weights given to \code{\link{irtc}} are honoured throughout: the
 item statistics share one population with the IRT parameters, and the
 norm-referenced person columns \code{percentile} and \code{t_score} are

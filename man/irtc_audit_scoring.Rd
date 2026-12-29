@@ -3,10 +3,10 @@
 \name{irtc_audit_scoring}
 \alias{irtc_audit_scoring}
 \alias{print.irtc_audit}
-\title{Audit a Saved Analysis for the Pre-1.1.2 Answer-Key Defect}
+\title{Audit a Saved Analysis for Answer-Key Recoding Problems}
 \description{
-Checks whether a saved analysis was hit by the answer-key defect fixed in
-IRTC 1.1.2, without re-running it.
+Checks recorded versions, scoring metadata and cleaning logs for
+category recoding risks without re-running the analysis.
 
 Up to and including 1.1.1, \code{\link{irtc_read}} renumbered an item's
 categories to consecutive scores starting at 0 (a file coded 1..5 became
@@ -18,8 +18,11 @@ inspecting its results.
 
 The risk condition is narrow and mechanically checkable: an item was scored
 against a key or a rules table \emph{and} its categories were renumbered.
-Both facts are recorded in the cleaning log that every fit carries, so an
-archived analysis can be triaged from the saved object alone.
+A bare log records key or rule use (\code{I200} or \code{I201}) but
+may not identify the scored subset. In that case all recoded items
+are candidates. An exporter's version cannot establish when scoring
+took place. Older 1.1.2 analyses may still have used positional keys
+or unobserved options incorrectly.
 }
 \usage{
 irtc_audit_scoring(x)
@@ -47,8 +50,11 @@ An object of class \code{irtc_audit}: a list with \code{status},
     already scored, so the defect cannot apply.}
 \item{\code{"not_affected"}}{A key was used, but no scored item had its
     categories renumbered, so the key applied to the intended options.}
-\item{\code{"ok_fixed"}}{Produced by IRTC 1.1.2 or later, where the key is
-    applied in the coding of the data file itself.}
+\item{\code{"ok_fixed"}}{The recorded scoring revision accounts for
+    positional keys and unobserved options.}
+\item{\code{"review_required"}}{Recoding and scoring overlap but the
+    scoring revision is unverified. Compare the key and rules with the
+    raw responses or repeat scoring.}
 \item{\code{"affected"}}{Scored against a key after renumbering, by a
     version known to predate the fix. Re-run the analysis.}
 \item{\code{"affected_if_before_1.1.2"}}{The same risk condition, but the

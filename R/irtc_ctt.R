@@ -16,6 +16,10 @@
 irtc_ctt <- function(x, key=NULL, weights=NULL)
 {
     if (inherits(x, "irtc_data")) {
+        if (!is.null(key)) {
+            x <- irtc_score(x, key=key)
+            key <- NULL
+        }
         resp <- x$resp
     } else if (is.matrix(x) || is.data.frame(x)) {
         resp <- as.data.frame(x, stringsAsFactors=FALSE)

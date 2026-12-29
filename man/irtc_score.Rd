@@ -50,10 +50,11 @@ Write the key in the coding of your own data file. \code{\link{irtc_read}}
 may renumber an item's categories to consecutive scores starting at 0 (a file
 coded 1..5 becomes 0..4, logged as \code{I124}); it records the original
 categories, and \code{irtc_score} translates the key, the partial answers and
-a \code{rules} table through that record. An answer that never occurs among
-an item's responses is reported with a warning (code \code{W205}) rather than
-scoring every respondent wrong -- which catches a mistyped key as well as an
-option nobody chose.
+a \code{rules} table through that record. Positional keys are first bound
+to the item names in the cleaned data. Unobserved options in a recoded
+item trigger \code{W205} and cannot award credit, even when an option
+code coincides with a new category index. Missing responses remain
+missing unless \code{na_as_wrong} is enabled for a key.
 }
 \value{
 The same type as the input: an \code{irtc_data} object with scored

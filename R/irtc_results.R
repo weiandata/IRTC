@@ -27,9 +27,14 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
     ## --- model_info (one row) ------------------------------------------------
     rel <- suppressWarnings(mean(unlist(mod$EAP.rel), na.rm=TRUE))
     if (!is.finite(rel)) rel <- NA_real_
+    u <- mod$usability
+    si <- u$score_info
     model_info <- data.frame(
         schema_version=irtc_results_schema_version,
         package_version=as.character(utils::packageVersion("IRTC")),
+        fit_version=if (is.null(u$package_version)) NA_character_ else u$package_version,
+        scoring_version=if (is.null(si$scoring_version)) NA_character_ else si$scoring_version,
+        scoring_revision=if (is.null(si$scoring_revision)) NA_integer_ else si$scoring_revision,
         model=if (!is.null(mod$usability$model)) mod$usability$model else
             mod$irtmodel,
         n_persons=mod$nstud,
@@ -43,6 +48,10 @@ irtc_results <- function(mod, resp=NULL, weights=NULL)
         iterations=mod$iter,
         stringsAsFactors=FALSE
     )
+    ## Keep the table flat. Preserve exact item identities for RDS audits
+    ## even if only a subset was scored or the analyst used quoted names.
+    attr(model_info, "scored_items") <- si$scored_items
+    attr(model_info, "recode_map") <- u$recode_map
     dim_names_info <- irtc_dim_names(mod, mod$ndim)
     if (!is.null(dim_names_info)) {
         model_info$dimension_names <- paste(dim_names_info, collapse="|")
