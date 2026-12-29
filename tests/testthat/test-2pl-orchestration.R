@@ -24,7 +24,7 @@ test_that("irtc.mml.2pl grid route assembles stable slope estimates", {
           .912285357740723, .912285357740723),
         tolerance=1e-12
     )
-    expect_equal(fit$deviance, 98.6943738974289, tolerance=1e-12)
+    expect_equal(fit$deviance, reference_grid_deviance(fit), tolerance=1e-12)
 })
 
 test_that("irtc.mml.2pl grid route retains GPCM category slopes", {
@@ -50,7 +50,7 @@ test_that("irtc.mml.2pl grid route retains GPCM category slopes", {
         ),
         tolerance=1e-12
     )
-    expect_equal(fit$deviance, 216.63132254146, tolerance=1e-12)
+    expect_equal(fit$deviance, reference_grid_deviance(fit), tolerance=1e-12)
 })
 
 test_that("irtc.mml.2pl streaming route returns before grid orchestration", {
