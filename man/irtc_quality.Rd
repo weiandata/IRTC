@@ -38,6 +38,12 @@ irtc_quality_thresholds()
 \item{lang}{Output language, \code{"zh"} or \code{"en"}.}
 \item{\dots}{Ignored.}
 }
+\details{
+With \code{quality = TRUE}, \code{\link{irtc}} rates items using the
+classical statistics and item fit computed during that call. Calling
+\code{irtc_quality} separately recomputes both diagnostics using the
+requested responses and weights, even if the model stores earlier ratings.
+}
 \value{
 A data frame of class \code{irtc_quality} with columns \code{item},
 \code{N}, \code{pvalue}, \code{discr}, \code{outfit}, \code{infit},

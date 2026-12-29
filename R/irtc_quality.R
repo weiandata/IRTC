@@ -54,6 +54,13 @@ irtc_quality <- function(mod, resp=NULL, thresholds=NULL, weights=NULL)
     if (is.null(weights)) weights <- mod$pweights
     ctt <- irtc_ctt(resp, weights=weights)
     fit <- irtc_itemfit(mod, resp=resp, weights=weights)
+    irtc_rate_items(ctt, fit, th)
+}
+
+## Both inputs come from the same call, with the same responses and weights.
+## A standalone irtc_quality() call always recomputes its own diagnostics.
+irtc_rate_items <- function(ctt, fit, th=irtc_quality_thresholds())
+{
     n_items <- nrow(ctt$items)
 
     rating <- character(n_items)

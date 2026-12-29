@@ -95,13 +95,7 @@ irtc_ctt <- function(x, key=NULL, weights=NULL)
     }
 
     ## Cronbach's alpha (pairwise-complete covariances)
-    alpha <- irtc_ctt_alpha(resp_mat, w)
-    alpha_drop <- rep(NA_real_, n_items)
-    if (n_items > 2L) {
-        for (j in seq_len(n_items)) {
-            alpha_drop[j] <- irtc_ctt_alpha(resp_mat[, -j, drop=FALSE], w)
-        }
-    }
+    reliability <- irtc_ctt_alpha(resp_mat, w, by_item=TRUE)
 
     items <- data.frame(
         item=colnames(resp_mat),
@@ -112,22 +106,37 @@ irtc_ctt <- function(x, key=NULL, weights=NULL)
         M=round(item_mean, 4),
         pvalue=round(pvalue, 4),
         discr=round(discr, 4),
-        alpha_if_deleted=round(alpha_drop, 4),
+        alpha_if_deleted=round(reliability$deleted, 4),
         stringsAsFactors=FALSE, row.names=NULL
     )
-    out <- list(items=items, alpha=alpha, n_persons=nrow(resp_mat),
+    out <- list(items=items, alpha=reliability$alpha, n_persons=nrow(resp_mat),
         n_items=n_items, weighted=weighted)
     class(out) <- "irtc_ctt"
     out
 }
 
-irtc_ctt_alpha <- function(resp_mat, w=NULL)
+irtc_ctt_alpha <- function(resp_mat, w=NULL, by_item=FALSE)
 {
     k <- ncol(resp_mat)
     if (k < 2L) return(NA_real_)
     w <- irtc_prep_case_weights(w, nrow(resp_mat))
-    cov_mat <- irtc_weighted_cov(resp_mat, w)          # pairwise complete
-    if (is.null(cov_mat)) {                            # fall back to complete cases
+    s <- irtc_weighted_cov(resp_mat, w, keep_missing=TRUE)
+    alpha <- irtc_alpha_subset(s, resp_mat, w)
+    if (!by_item) return(alpha)
+
+    deleted <- rep(NA_real_, k)
+    if (k > 2L) {
+        deleted <- irtc_alpha_deleted(s, resp_mat, w)
+    }
+    list(alpha=alpha, deleted=deleted)
+}
+
+## Complete cases depend on the retained items. Never use a complete-case
+## matrix from the full test as the basis for an item deletion.
+irtc_alpha_subset <- function(cov_mat, resp_mat, w)
+{
+    k <- ncol(cov_mat)
+    if (anyNA(cov_mat)) {
         complete <- stats::complete.cases(resp_mat)
         if (sum(complete) < 3L) return(NA_real_)
         cov_mat <- irtc_weighted_cov(resp_mat[complete, , drop=FALSE],
@@ -137,6 +146,40 @@ irtc_ctt_alpha <- function(resp_mat, w=NULL)
     total_var <- sum(cov_mat)
     if (!is.finite(total_var) || total_var <= 0) return(NA_real_)
     round(k / (k - 1) * (1 - sum(diag(cov_mat)) / total_var), 4)
+}
+
+irtc_alpha_deleted <- function(s, resp_mat, w)
+{
+    k <- ncol(s)
+    deleted <- rep(NA_real_, k)
+    direct <- seq_len(k)
+    mass <- sum(abs(s))
+    if (is.finite(mass)) {
+        ## Delete a symmetric row and column, adding the intersection back.
+        d <- diag(s)
+        total <- sum(s) - 2 * rowSums(s) + d
+        variances <- sum(d) - d
+        multiplier <- (k - 1) / (k - 2)
+
+        ## Changing the summation order can flip a four-decimal tie or
+        ## cancel a small residual variance. Bound both sums conservatively
+        ## by the number of additions times epsilon and the absolute mass.
+        tol <- max(.Machine$double.xmin,
+            8 * length(s) * .Machine$double.eps * mass)
+        lower <- round(multiplier * (1 - (variances + tol) / (total - tol)), 4)
+        upper <- round(multiplier * (1 - (variances - tol) / (total + tol)), 4)
+        stable <- is.finite(total) & total > tol & is.finite(lower) & lower == upper
+        deleted[stable] <- round(multiplier *
+            (1 - variances[stable] / total[stable]), 4)
+        direct <- which(!stable)
+    }
+    ## Re-sum in the original order for ambiguous cases. The response
+    ## subset is evaluated lazily, only for a missing covariance.
+    for (j in direct) {
+        deleted[j] <- irtc_alpha_subset(s[-j, -j, drop=FALSE],
+            resp_mat[, -j, drop=FALSE], w)
+    }
+    deleted
 }
 
 print.irtc_ctt <- function(x, lang=irtc_lang(), ...)
