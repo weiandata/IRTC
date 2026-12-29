@@ -26,6 +26,9 @@
   normalize deterministic quadrature, count respondents with observations
   for ICs and use log((n+2)/24) per parameter for adjusted BIC.
 
+* Recompute tiny streaming likelihoods in log space to keep long-form
+  respondents in the likelihood, moments and expected counts.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,
