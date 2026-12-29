@@ -1,3 +1,16 @@
+# Each adjacent-category log odds is a * (theta - b[k]).
+sp4_probabilities <- function(theta, a, b) {
+  eta <- matrix(0, length(theta), length(b) + 1L)
+  peak <- step <- numeric(length(theta))
+  for (k in seq_along(b)) {
+    step <- step + a * (theta - b[k])
+    eta[, k + 1L] <- step
+    peak <- pmax.int(peak, step)
+  }
+  prob <- exp(eta - peak)
+  prob / rowSums(prob)
+}
+
 # Simulate simple-structure (between-item) multidimensional 2PL/GPCM data.
 # Each item loads exactly one dimension. theta ~ MVN(0, Sigma).
 sp4_simulate <- function(N, I, D, Q_nodes = 21, maxK = 2, Sigma = NULL, seed = 1) {
@@ -15,13 +28,20 @@ sp4_simulate <- function(N, I, D, Q_nodes = 21, maxK = 2, Sigma = NULL, seed = 1
   resp <- matrix(0L, N, I)
   for (j in 1:I) {
     th <- theta[, dim_of[j]]
-    # GPCM category probabilities
-    eta <- sapply(0:(maxK - 1), function(k) {
-      if (k == 0) rep(0, N) else rowSums(matrix(a[j] * (th - b[j, 1:k]), N, k))
-    })
-    P <- exp(eta); P <- P / rowSums(P)
-    cum <- t(apply(P, 1, cumsum)); u <- runif(N)
-    resp[, j] <- max.col(-(cum < u), ties.method = "first") - 1L
+    u <- runif(N)
+    if (maxK == 2L) {
+      # The first cumulative probability suffices for a binary draw.
+      resp[, j] <- as.integer(plogis(a[j] * (b[j, 1] - th)) < u)
+      next
+    }
+    P <- sp4_probabilities(th, a[j], b[j, ])
+    mass <- numeric(N)
+    score <- integer(N)
+    for (k in seq_len(maxK - 1L)) {
+      mass <- mass + P[, k]
+      score <- score + (mass < u)
+    }
+    resp[, j] <- score
   }
   list(resp = resp, dim_of = dim_of, a = a, b = b, Sigma = Sigma, maxK = maxK)
 }
@@ -58,7 +78,9 @@ sp4_simulate_pathology <- function(kind, N = 3000, seed = 1) {
     d$resp <- d$resp[keep, , drop = FALSE]; return(d)
   }
   if (kind == "bad_init") {
-    return(sp4_simulate(N = N, I = 12, D = 2, maxK = 2, seed = seed))
+    d <- sp4_simulate(N = N, I = 12, D = 2, maxK = 2, seed = seed)
+    d$xsi.inits <- cbind(seq_len(ncol(d$resp)), rep(c(-5, 5), 6))
+    return(d)
   }
   if (kind == "weak_dim") {
     d <- sp4_simulate(N = N, I = 12, D = 2, maxK = 2, seed = seed)

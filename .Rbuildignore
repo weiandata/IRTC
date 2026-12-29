@@ -20,3 +20,4 @@
 ^Rpackage$
 ^cran-comments[.]md$
 ^\.waef$
+^\.codegraph$
