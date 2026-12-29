@@ -2,6 +2,16 @@
 # Copyright (C) 2026 WEIAN DATA TECH (Beijing) Co., Ltd.
 # SPDX-License-Identifier: GPL-2.0-or-later
 
+test_that("prior kernel checks block indices and handles vanishing density", {
+    mass <- function(group = 0L, id = 1L, center = matrix(0)) {
+        IRTC:::irtc_rcpp_pattern_mass(matrix(-1:1), center, group, matrix(1), 0, id)
+    }
+    expect_error(mass(center = matrix(1:2)), "dimensions")
+    expect_error(mass(id = 2L), "pattern index")
+    expect_error(mass(group = -1L), "group index")
+    expect_equal(mass(center = matrix(1e200)), matrix(1 / 3, 3))
+})
+
 test_that("conditional blocks match a full grid including pruned mass and occupancy", {
     set.seed(181)
     x <- seq(-3, 3, length.out = 7)
