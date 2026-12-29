@@ -93,8 +93,9 @@ irtc_weighted_cor <- function(x, y, w)
 
 ## Weighted covariance matrix, pairwise complete (as stats::cov(use=
 ## "pairwise.complete.obs")). Returns NULL when any pair is unusable, letting
-## the caller fall back to complete cases.
-irtc_weighted_cov <- function(X, w)
+## the caller fall back to complete cases. For item deletion retain the
+## unavailable entries so that subsets can be checked independently.
+irtc_weighted_cov <- function(X, w, keep_missing=FALSE)
 {
     k <- ncol(X)
     out <- matrix(NA_real_, k, k, dimnames=list(colnames(X), colnames(X)))
@@ -104,7 +105,7 @@ irtc_weighted_cov <- function(X, w)
             out[j, l] <- out[l, j] <- v
         }
     }
-    if (anyNA(out)) return(NULL)
+    if (!keep_missing && anyNA(out)) return(NULL)
     out
 }
 

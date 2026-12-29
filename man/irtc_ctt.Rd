@@ -32,6 +32,13 @@ irtc_ctt(x, key = NULL, weights = NULL)
 \item{lang}{Output language, \code{"zh"} or \code{"en"}.}
 \item{\dots}{Ignored.}
 }
+\details{
+Cronbach's alpha and alpha after deleting each item share pairwise
+covariances computed with the same case weights. If a retained pair
+has insufficient support, complete cases are selected for those
+retained items only. Alpha is missing when fewer than two items
+remain or the total variance is nonpositive or unavailable.
+}
 \value{
 An object of class \code{irtc_ctt}: a list with \code{items} (data frame
 with columns \code{item}, \code{N}, \code{miss_rate}, \code{max_score},

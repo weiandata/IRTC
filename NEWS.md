@@ -1,5 +1,8 @@
 # IRTC development version
 
+* Reuse pairwise covariances across Cronbach's alpha and item deletions.
+  Each subset retains its own complete-case fallback and rounding.
+
 * Match positional keys, partial answers, rules and CTT against original
   response codes. Unobserved options cannot earn credit after recoding.
   Re-score affected responses from the original files.
