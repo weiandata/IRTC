@@ -1,8 +1,8 @@
 Package: IRTC
 Type: Package
 Title: Marginal Maximum Likelihood Estimation for Item Response Models
-Version: 1.1.2
-Date: 2026-12-09
+Version: 1.1.3
+Date: 2026-12-29
 Authors@R: c(
     person("Kunxiang", "Ma", role = c("aut", "cre"),
            email = "makunxiang@weiandata.com"),

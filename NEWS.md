@@ -1,4 +1,7 @@
-# IRTC development version
+# IRTC 1.1.3
+
+* Use registered native symbols for all compiled routines. Public R
+  wrappers are unchanged. Direct calls by native routine name are disabled.
 
 * Bound streaming conditional prior tables during estimation, pruning,
   scoring and verification. Reuse the covariance factorization per group.

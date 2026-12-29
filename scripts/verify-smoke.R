@@ -7,7 +7,10 @@ Sys.setenv(LANGUAGE="en")
 args <- commandArgs(trailingOnly=TRUE)
 if (length(args) != 1L || !file.exists(args[1L])) stop("Supply the built source archive.")
 tarball <- normalizePath(args[1L], mustWork=TRUE)
-if (basename(tarball) != "IRTC_1.1.2.tar.gz") stop("Unexpected source archive.")
+expected_version <- read.dcf("DESCRIPTION", fields = "Version")[[1L]]
+if (basename(tarball) != paste0("IRTC_", expected_version, ".tar.gz")) {
+    stop("Unexpected source archive.")
+}
 entries <- utils::untar(tarball, list=TRUE)
 if (!"IRTC/DESCRIPTION" %in% entries || any(grepl("(^|/)[.](codegraph|waef)(/|$)", entries))) {
     stop("Missing package metadata or local files in source archive.")
@@ -23,8 +26,12 @@ library(IRTC, lib.loc=lib)
 installed <- normalizePath(file.path(lib, "IRTC"), mustWork=TRUE)
 stopifnot(identical(normalizePath(find.package("IRTC")), installed),
     identical(normalizePath(getNamespaceInfo(asNamespace("IRTC"), "path")), installed),
-    identical(as.character(utils::packageVersion("IRTC")), "1.1.2"))
+    identical(as.character(utils::packageVersion("IRTC")), expected_version))
 message("Verified candidate ", tarball, " in ", installed)
+stopifnot(identical(irtc_quality_thresholds(), list(
+    p_hard = 0.10, p_easy = 0.95, discr_poor = 0.15, discr_weak = 0.25,
+    fit_mild = c(0.70, 1.30), fit_severe = c(0.50, 1.50)
+)))
 set.seed(1)
 theta <- rnorm(300)
 resp <- as.data.frame(sapply(seq(-1.5, 1.5, length.out=10), function(b) {
