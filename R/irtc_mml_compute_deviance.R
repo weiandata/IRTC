@@ -74,7 +74,7 @@ irtc_grid_estep <- function(A, B, xsi, maxcat, theta, theta2, theta0.samp,
         probs$rprobs, prior, resp, nitems, resp.ind.list, normalization=TRUE,
         thetasamp.density=density, snodes=snodes, resp.ind=resp.ind,
         avoid.zerosum=TRUE, n_threads=n_threads, fast=fast,
-        fast_threshold=fast_threshold
+        fast_threshold=fast_threshold, return_fx1=FALSE
     )
     ## On an equally spaced grid the cell width cancels when normalizing
     ## the discrete prior. Importance sampling already accounts for density.

@@ -206,6 +206,22 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// irtc_rcpp_pattern_mass
+Rcpp::NumericMatrix irtc_rcpp_pattern_mass(Rcpp::NumericMatrix grid, Rcpp::NumericMatrix means, Rcpp::IntegerVector groups, Rcpp::NumericMatrix precision, Rcpp::NumericVector constant, Rcpp::IntegerVector ids);
+RcppExport SEXP _IRTC_irtc_rcpp_pattern_mass(SEXP gridSEXP, SEXP meansSEXP, SEXP groupsSEXP, SEXP precisionSEXP, SEXP constantSEXP, SEXP idsSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type grid(gridSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type means(meansSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type groups(groupsSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type precision(precisionSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type constant(constantSEXP);
+    Rcpp::traits::input_parameter< Rcpp::IntegerVector >::type ids(idsSEXP);
+    rcpp_result_gen = Rcpp::wrap(irtc_rcpp_pattern_mass(grid, means, groups, precision, constant, ids));
+    return rcpp_result_gen;
+END_RCPP
+}
 // irtc_rcpp_prior_normal_density_unequal_means
 Rcpp::NumericMatrix irtc_rcpp_prior_normal_density_unequal_means(Rcpp::NumericMatrix theta, Rcpp::NumericMatrix mu, Rcpp::NumericMatrix varInverse, Rcpp::NumericVector COEFF);
 RcppExport SEXP _IRTC_irtc_rcpp_prior_normal_density_unequal_means(SEXP thetaSEXP, SEXP muSEXP, SEXP varInverseSEXP, SEXP COEFFSEXP) {
@@ -285,6 +301,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_IRTC_irtc_rcpp_interval_index", (DL_FUNC) &_IRTC_irtc_rcpp_interval_index, 2},
     {"_IRTC_irtc_rcpp_mml_2pl_mstep_item_slopes_suffstat", (DL_FUNC) &_IRTC_irtc_rcpp_mml_2pl_mstep_item_slopes_suffstat, 17},
     {"_IRTC_irtc_rcpp_mml_maxcat", (DL_FUNC) &_IRTC_irtc_rcpp_mml_maxcat, 2},
+    {"_IRTC_irtc_rcpp_pattern_mass", (DL_FUNC) &_IRTC_irtc_rcpp_pattern_mass, 6},
     {"_IRTC_irtc_rcpp_prior_normal_density_unequal_means", (DL_FUNC) &_IRTC_irtc_rcpp_prior_normal_density_unequal_means, 4},
     {"_IRTC_irtc_rcpp_prior_normal_density_equal_means", (DL_FUNC) &_IRTC_irtc_rcpp_prior_normal_density_equal_means, 4},
     {"_IRTC_irtc_rcpp_proto_estep", (DL_FUNC) &_IRTC_irtc_rcpp_proto_estep, 15},

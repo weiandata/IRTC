@@ -24,6 +24,20 @@ irtc_calibrate_keep <- function(gw, counts, postocc = NULL, eps = 1e-3) {
   which(keep)
 }
 
+# Every pattern votes on the same full grid. Take the union across all
+# blocks before evaluating any respondent on the pruned grid.
+irtc_proto_keep <- function(inputs, postocc, eps) {
+  if (!is.null(inputs$gw)) return(irtc_calibrate_keep(inputs$gw, NULL, postocc, eps))
+  keep <- logical(nrow(inputs$gridx))
+  for (start in seq.int(1L, inputs$n_patterns, by = inputs$capacity)) {
+    ids <- seq.int(start, min(start + inputs$capacity - 1, inputs$n_patterns))
+    gw <- irtc_proto_mass(inputs, ids)
+    keep[irtc_calibrate_keep(gw, NULL, postocc, eps)] <- TRUE
+    if (all(keep)) break
+  }
+  which(keep)
+}
+
 # Stratified verification sample: ordinary, small groups, high-weight, extreme
 # responders (near 0/perfect score), high-missingness. Fixed seed -> reproducible.
 irtc_verify_sample <- function(resp, group = NULL, pweights = NULL, n = 3000, seed = 1) {
@@ -94,15 +108,9 @@ irtc_proto_estep_at <- function(resp, dim_of, fit, Q, maxK, keep = NULL,
                                 rows = seq_len(nrow(resp)), inputs = NULL) {
   storage.mode(resp) <- "integer"
   if (is.null(inputs)) inputs <- irtc_verify_inputs(dim_of, fit, Q, maxK, rows)
-  coord <- inputs$coord
-  gw <- inputs$gw
-  if (!is.null(keep) && length(keep) < nrow(coord)) {
-    coord <- coord[keep, , drop = FALSE]
-    gw <- gw[keep, , drop = FALSE]
-  }
-  E <- irtc_rcpp_proto_estep(resp, as.integer(dim_of - 1L), inputs$probs,
-         coord, gw, inputs$pattern, inputs$w, inputs$group0, as.integer(fit$G),
-         fit$nodes, length(fit$nodes), as.integer(maxK), 1L, 1L)
+  E <- irtc_proto_estep(resp, as.integer(dim_of - 1L), inputs, inputs$coord,
+                         inputs$w, inputs$group0, fit$G, fit$nodes, maxK,
+                         1L, TRUE, keep)
   D <- max(dim_of)
   # The C++ kernel stores only the upper triangle, in row-major order.
   moments <- lapply(which(E$wsum > 0), function(g) {

@@ -90,7 +90,6 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
 
     pweights0 <- pweights
     pweights <- nstud * pweights / sum(pweights)
-    pweightsM <- outer(pweights, rep(1, nitems))
 
     if (!is.null(B)) {
         ndim <- dim(B)[3]
@@ -99,16 +98,16 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         ndim <- dim(Q)[2]
     }
 
-    nnodes <- length(nodes)^ndim
-    if (snodes > 0) {
-        nnodes <- snodes
-    }
+    nnodes <- irtc_grid_size(nodes, ndim, snodes)
+    maxK <- max(resp, na.rm=TRUE) + 1
+    grid_gb <- irtc_grid_working_gb(nstud, nitems, ndim, nnodes, maxK,
+        groups=if (is.null(group)) 1L else length(unique(group)), stochastic=snodes > 0)
+    irtc_grid_memory_guard(nstud, nnodes, ndim, required_gb=grid_gb)
     irtc_mml_progress_proc_nodes(
         progress=progress, snodes=snodes, nnodes=nnodes,
         skillspace="normal", QMC=QMC
     )
 
-    maxK <- max(resp, na.rm=TRUE) + 1
     modeltype <- if (irtmodel == "RSM") "RSM" else "PCM"
     maxKi <- NULL
     if (!item.elim) {
@@ -250,7 +249,7 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
 
         mstep_regression <- irtc_mml_mstep_regression(
             resp=resp, hwt=hwt, resp.ind=resp.ind,
-            pweights=pweights, pweightsM=pweightsM, Y=Y,
+            pweights=pweights, pweightsM=pweights, Y=Y,
             theta=theta, theta2=theta2, YYinv=YYinv, ndim=ndim,
             restrictions=regression_result$restrictions,
             nstud=nstud, beta.fixed=beta.fixed, variance=variance,
@@ -340,7 +339,7 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
     AXsi <- state$AXsi
     rprobs <- state$rprobs
     itemwt <- if (nomiss) {
-        matrix(colSums(hwt * pweights), nrow=ncol(hwt), ncol=nitems)
+        matrix(crossprod(pweights, hwt), nrow=ncol(hwt), ncol=nitems)
     } else {
         crossprod(hwt, resp.ind * pweights)
     }
@@ -439,13 +438,8 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
     rownames(xsi_frame) <- dimnames(A)[[3]]
     xsi <- xsi_frame
 
-    res.hwt <- irtc_calc_posterior(
-        rprobs=rprobs, gwt=matrix(1, nstud, nnodes), resp=resp,
-        nitems=nitems, resp.ind.list=resp.ind.list,
-        normalization=FALSE, thetasamp.density=thetasamp.density,
-        snodes=snodes, resp.ind=resp.ind, n_threads=n_threads
-    )
-    res.like <- res.hwt$hwt
+    res.like <- irtc_grid_likelihood(rprobs, resp, resp.ind.list, snodes,
+                                     thetasamp.density, n_threads)
     latreg_stand <- irtc_latent_regression_standardized_solution(
         variance=variance, beta=beta, Y=Y
     )

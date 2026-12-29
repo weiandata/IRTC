@@ -14,7 +14,7 @@ irtc_calc_posterior <- function(rprobs, gwt, resp, nitems,
             resp.ind.list, normalization=TRUE,
             thetasamp.density=NULL, snodes=0, resp.ind=NULL,
             avoid.zerosum=FALSE, logprobs=FALSE, n_threads=1L,
-            fast=FALSE, fast_threshold=1e-6 )
+            fast=FALSE, fast_threshold=1e-6, return_fx1=TRUE )
 {
     n_persons <- nrow(gwt)
     prior <- gwt
@@ -58,7 +58,8 @@ irtc_calc_posterior <- function(rprobs, gwt, resp, nitems,
     rfx <- rowSums(joint)
     hwt <- if ( normalization ) joint / rfx else joint
 
-    res <- list( hwt=hwt, rfx=rfx, fx1 = joint / prior )
+    res <- list( hwt=hwt, rfx=rfx )
+    if (return_fx1) res$fx1 <- joint / prior
     if ( snodes > 0 ){
         res$swt <- joint
         res$gwt <- prior
@@ -68,3 +69,17 @@ irtc_calc_posterior <- function(rprobs, gwt, resp, nitems,
 }
 
 calc_posterior.v2 <- irtc_calc_posterior
+
+## Preserve importance sampling for random nodes. For a deterministic grid
+## the likelihood is exactly the native product with unit starting values.
+irtc_grid_likelihood <- function(rprobs, resp, resp.ind.list, snodes, density,
+                                 n_threads)
+{
+    storage.mode(resp) <- "integer"
+    if (!snodes) {
+        return(irtc_calcfx(NULL, rprobs, resp.ind.list, resp, n_threads))
+    }
+    irtc_calc_posterior(rprobs, matrix(1, nrow(resp), dim(rprobs)[3]), resp,
+        ncol(resp), resp.ind.list, normalization=FALSE, thetasamp.density=density,
+        snodes=snodes, n_threads=n_threads, return_fx1=FALSE)$hwt
+}

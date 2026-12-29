@@ -17,21 +17,18 @@ irtc_calc_counts <- function( resp, theta, resp.ind, group, maxK, pweights, hwt 
     G <- length( unique(group) )
 
     n.ik <- array( 0, dim = c(n_nodes, n_items, maxK, G) )
+    pi.k <- matrix( NA, nrow = n_nodes, ncol = G )
     for (g in seq_len(G)){
         rows <- which( group == g )
+        post <- if (G == 1L) hwt else hwt[rows, , drop=FALSE]
+        dens <- as.vector(crossprod(pweights[rows], post))
+        pi.k[, g] <- dens / sum(dens)
         for (k in seq_len(maxK)){
             # weighted indicator that item i was answered in category (k-1)
             hit <- (resp[rows, , drop=FALSE] == (k - 1)) *
                 resp.ind[rows, , drop=FALSE] * pweights[rows]
-            n.ik[, , k, g] <- crossprod(hwt[rows, , drop=FALSE], hit)
+            n.ik[, , k, g] <- crossprod(post, hit)
         }
-    }
-
-    pi.k <- matrix( NA, nrow = n_nodes, ncol = G )
-    for (g in seq_len(G)){
-        rows <- which( group == g )
-        dens <- colSums(pweights[rows] * hwt[rows, , drop=FALSE])
-        pi.k[, g] <- dens / sum(dens)
     }
 
     list( "n.ik" = n.ik, "pi.k" = pi.k )

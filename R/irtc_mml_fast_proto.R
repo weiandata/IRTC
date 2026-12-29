@@ -244,33 +244,22 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
     z <- .unpack(par, I, maxK, D); a <- z$a; b <- z$b; Sigma1 <- z$Sigma
     covariance <- if (G > 1L) Sigma_list else if (general) Sigma_list[[1]] else Sigma1
     inputs <- irtc_proto_inputs(gridx, x, a, b, maxK, covariance, group0, gmean, Y, beta)
-    gw_full <- inputs$gw
-    probs <- inputs$probs
-    if (fast && it_em > burnin) {                      # calibrated mass-budget pruning
-      if (is.null(postocc)) {                          # establish posterior occupancy once
-        Eo <- irtc_rcpp_proto_estep(resp, dimj0, probs, gridcoord, gw_full,
-                inputs$pattern, w, group0, as.integer(G), x,
-                as.integer(Q), as.integer(maxK), as.integer(n_threads), 0L, 1L)
-        postocc <<- Eo$nodeocc
+    if (fast && it_em > burnin) {
+      if (is.null(postocc)) {
+        postocc <<- irtc_proto_estep(resp, dimj0, inputs, gridcoord, w,
+            group0, G, x, maxK, n_threads, FALSE, occupancy = TRUE)$nodeocc
       }
-      pc <- tabulate(inputs$pattern + 1L, ncol(gw_full))
-      keep <- irtc_calibrate_keep(gw_full, pc, postocc, mass_budget)
-    } else if (adaptive && !fast) {                    # legacy threshold pruning
-      keep <- which(gw_full[, 1] >= adaptive_threshold * max(gw_full[, 1]))
+      keep <- irtc_proto_keep(inputs, postocc, mass_budget)
+    } else if (adaptive && !fast) {
+      first <- irtc_proto_mass(inputs, 1L)[, 1]
+      keep <- which(first >= adaptive_threshold * max(first))
     } else {
-      keep <- seq_len(nrow(gridcoord))
+      keep <- seq_len(nodes_full)
     }
-    nodes_kept <<- length(keep); keep_final <<- keep
-    gc_use <- gridcoord
-    gw_mat <- gw_full
-    if (length(keep) < nodes_full) {
-      gc_use <- gridcoord[keep, , drop = FALSE]
-      gw_mat <- gw_full[keep, , drop = FALSE]
-    }
-    want <- if (general) 1L else 0L
-    E <- irtc_rcpp_proto_estep(resp, dimj0, probs, gc_use, gw_mat,
-                               inputs$pattern, w, group0, as.integer(G), x,
-                               as.integer(Q), as.integer(maxK), as.integer(n_threads), want)
+    nodes_kept <<- length(keep)
+    keep_final <<- keep
+    E <- irtc_proto_estep(resp, dimj0, inputs, gridcoord, w, group0, G,
+                          x, maxK, n_threads, general, keep)
     nik <- array(E$nik, c(Q, maxK, I))
     for (j in 1:I) {
       m <- irtc_proto_mstep_item(a[j], b[j, ], t(nik[, , j]), x, maxK,
@@ -337,10 +326,8 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
   eap <- NULL; eap_sd <- NULL; EAP.rel <- NULL
   Sigma_out <- if (G > 1) Sigma_list else if (general) Sigma_list[[1]] else z$Sigma
   inputs <- irtc_proto_inputs(gridx, x, z$a, z$b, maxK, Sigma_out, group0, gmean, Y, beta)
-  Ef <- irtc_rcpp_proto_estep(resp, dimj0, inputs$probs, gridcoord, inputs$gw,
-                              inputs$pattern, w, group0, as.integer(G), x,
-                              as.integer(Q), as.integer(maxK),
-                              as.integer(n_threads), want_eap = as.integer(want_eap))
+  Ef <- irtc_proto_estep(resp, dimj0, inputs, gridcoord, w, group0, G,
+                         x, maxK, n_threads, want_eap, measure_keep = keep_final)
   dev <- Ef$deviance
   if (want_eap) {
     eap <- Ef$eap
@@ -360,7 +347,7 @@ irtc_mml_fast_proto <- function(resp, dim_of, maxK = 2L, Q = 21L,
        G = G, group = grouping$group, groups = grouping$groups, Y = Y,
        group_structure = group_structure,
        nodes_full = nodes_full, nodes_kept = nodes_kept, keep = keep_final,
-       prior_mass_dropped = irtc_proto_dropped_mass(inputs, keep_final, w),
+       prior_mass_dropped = Ef$prior_mass_dropped,
        mass_budget = mass_budget, fast = fast, nodes = x,
        regularization = list(active = reg_active, slope_penalty = rg$slope_penalty,
                              slope_max = rg$slope_max, sigma_shrink = rg$sigma_shrink))

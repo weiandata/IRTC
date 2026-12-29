@@ -73,6 +73,16 @@ for a normal prior. Fixed thresholds stay fixed. Performance-related elements: \
 \item{file}{An optional file name; if supplied, summary output is written there.}
 \item{\dots}{Further arguments passed to methods.}
 }
+\details{
+Posterior means and second moments use matrix-vector products. Near
+zero variance, the posterior standard deviation is computed from
+centered node values to limit cancellation. The stored posterior and
+likelihood matrices still require one entry per person and node.
+Before constructing the grid the engine estimates working memory for
+the requested nodes, item tables and posterior computations. Error
+\code{E409} signals an estimate above the session budget or a grid
+exceeding the matrix row limit. Reduce dimensions or nodes explicitly.
+}
 \value{
 The fit includes \code{converged} and \code{termination_reason}
 (\code{"converged"} or \code{"maxiter"}). Grid fits also identify the
