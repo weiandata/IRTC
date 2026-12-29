@@ -1,13 +1,15 @@
 # IRTC - GPL-2.0-or-later
 Sys.setenv(LANGUAGE = "en")
 
-# The robustness file took 74 of 162 seconds in the phase 4 profile.
-# Complementary filters automatically pick up newly added tests.
+# The first Ubuntu source run took 292 s versus 104 s with robustness
+# alone. Move the two largest remaining files (63 s and 45 s) alongside it.
+# The complementary filter automatically picks up newly added tests.
 test_partition <- function(part) {
     if (length(part) != 1L || !part %in% c("all", "fast", "slow")) {
         stop("Use all, fast or slow.")
     }
-    list(filter = if (part != "all") "^sp5-robustness$", invert = part == "fast")
+    heavy <- "^(sp5-robustness|streaming-quadrature|sp53-api)$"
+    list(filter = if (part != "all") heavy, invert = part == "fast")
 }
 
 run_tests <- function(part) {

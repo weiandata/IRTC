@@ -13,7 +13,9 @@ files <- function(part) {
 fast <- files("fast")
 slow <- files("slow")
 all_files <- files("all")
-stopifnot(length(fast) > 0, length(slow) > 0, !length(intersect(fast, slow)),
+stopifnot(length(fast) > 0,
+          setequal(slow, c("test-sp5-robustness.R", "test-streaming-quadrature.R", "test-sp53-api.R")),
+          !length(intersect(fast, slow)),
           setequal(all_files, c(fast, slow)), inherits(try(files("other"), silent = TRUE), "try-error"))
 message("Disjoint test partitions cover all ", length(all_files), " test files.")
 

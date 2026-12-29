@@ -97,8 +97,9 @@ vary with machine load and are recorded without a fixed speed requirement.
 ## CI and release checks
 
 Run `Rscript --vanilla scripts/verify-tests.R fast` for the ordinary source
-suite and `slow` for the historically expensive robustness file. The
-partitions run on separate CI workers. Use `all` to run both together.
+suite and `slow` for the three expensive robustness, quadrature and SP5.3
+API files. The partitions run on separate CI workers. Use `all` to run
+both together.
 Set `IRTC_TIMINGS_FILE` to write per-file seconds and assertion counts.
 `scripts/check-verification.R` checks the partition and negative cases.
 
