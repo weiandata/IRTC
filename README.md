@@ -2,7 +2,7 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-[![CRAN status](https://www.r-pkg.org/badges/version/IRTC)](https://CRAN.R-project.org/package=IRTC)
+[IRTC on CRAN](https://CRAN.R-project.org/package=IRTC)
 [![R CMD check](https://github.com/weiandata/IRTC/actions/workflows/r-check.yml/badge.svg)](https://github.com/weiandata/IRTC/actions/workflows/r-check.yml)
 [![License: GPL v2+](https://img.shields.io/badge/License-GPL%20%3E%3D%202-blue.svg)](LICENSE)
 
