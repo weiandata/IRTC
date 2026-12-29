@@ -1,8 +1,12 @@
 # Each adjacent-category log odds is a * (theta - b[k]).
 sp4_probabilities <- function(theta, a, b) {
-  eta <- a * sweep(outer(theta, 0:length(b)), 2, c(0, cumsum(b)))
-  peak <- eta[, 1]
-  for (k in seq_along(b)) peak <- pmax(peak, eta[, k + 1])
+  eta <- matrix(0, length(theta), length(b) + 1L)
+  peak <- step <- numeric(length(theta))
+  for (k in seq_along(b)) {
+    step <- step + a * (theta - b[k])
+    eta[, k + 1L] <- step
+    peak <- pmax.int(peak, step)
+  }
   prob <- exp(eta - peak)
   prob / rowSums(prob)
 }
@@ -24,13 +28,20 @@ sp4_simulate <- function(N, I, D, Q_nodes = 21, maxK = 2, Sigma = NULL, seed = 1
   resp <- matrix(0L, N, I)
   for (j in 1:I) {
     th <- theta[, dim_of[j]]
-    P <- sp4_probabilities(th, a[j], b[j, ])
     u <- runif(N)
+    if (maxK == 2L) {
+      # The first cumulative probability suffices for a binary draw.
+      resp[, j] <- as.integer(plogis(a[j] * (b[j, 1] - th)) < u)
+      next
+    }
+    P <- sp4_probabilities(th, a[j], b[j, ])
     mass <- numeric(N)
+    score <- integer(N)
     for (k in seq_len(maxK - 1L)) {
       mass <- mass + P[, k]
-      resp[, j] <- resp[, j] + (mass < u)
+      score <- score + (mass < u)
     }
+    resp[, j] <- score
   }
   list(resp = resp, dim_of = dim_of, a = a, b = b, Sigma = Sigma, maxK = maxK)
 }
