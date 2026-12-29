@@ -144,12 +144,21 @@ union of retained nodes over all blocks before pruning. Final scoring
 still uses the full grid. Blocking can change floating-point summation
 order but does not change the nodes or convergence criteria.
 
-The grid engine materialises an \code{N} by \code{nodes^ndim} posterior
-matrix. When the prediction exceeds the memory available to the session,
-estimation stops with an error of class \code{irtc_error_estimation} (code
-\code{E409}) naming the predicted size and pointing at
-\code{method = "streaming"}, rather than failing later inside an allocation.
-\code{method = "auto"} already routes such models to the streaming engine.
+The \code{routing} component retains \code{predicted_mem_gb} for one
+person-by-node matrix. \code{predicted_grid_gb} and
+\code{predicted_streaming_gb} estimate working memory in GiB, including
+temporary arrays. The latter is missing for grid-only designs.
+\code{n_patterns} estimates the number of distinct input patterns.
+\code{pattern_block_size} estimates the number of columns per prior block.
+These are planning estimates, excluding R startup, allocator overhead
+and unrelated objects. Actual peak resident memory can differ.
+
+Automatic selection considers the memory estimates before comparing
+predicted speed. The budget (\code{memory_budget_gb}) is the R vector
+heap limit when finite, otherwise 8 GiB. An explicit engine request
+still respects this limit. Error \code{E409} signals a working estimate
+above budget or a grid exceeding the matrix row limit. The number of
+nodes is never reduced automatically.
 }
 \seealso{
 \code{\link{irtc.mml}} for fixed-slope (Rasch / PCM / RSM) models.

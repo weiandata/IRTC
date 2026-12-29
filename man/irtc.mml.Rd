@@ -78,6 +78,10 @@ Posterior means and second moments use matrix-vector products. Near
 zero variance, the posterior standard deviation is computed from
 centered node values to limit cancellation. The stored posterior and
 likelihood matrices still require one entry per person and node.
+Before constructing the grid the engine estimates working memory for
+the requested nodes, item tables and posterior computations. Error
+\code{E409} signals an estimate above the session budget or a grid
+exceeding the matrix row limit. Reduce dimensions or nodes explicitly.
 }
 \value{
 The fit includes \code{converged} and \code{termination_reason}

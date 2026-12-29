@@ -90,7 +90,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         nonzero_dimensions <- rowSums(Q != 0)
         simple_structure <- (
             all(nonzero_dimensions == 1) && model_supported_by_streaming &&
-            !advanced_specification
+            !advanced_specification && !(routing_dimensions > 1L && is.matrix(nodes))
         )
         dimension_of_item <- if (simple_structure) {
             apply(Q != 0, 1, which.max)
@@ -98,7 +98,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             NULL
         }
     } else {
-        routing_dimensions <- ndim
+        routing_dimensions <- if (is.null(B)) ndim else dim(B)[3]
         simple_structure <- (
             ndim == 1 && model_supported_by_streaming && !advanced_specification
         )
@@ -109,16 +109,14 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         }
     }
 
-    pattern_count <- 1L
-    if ((!is.null(Y) || !is.null(group)) && simple_structure) {
-        routing_Y <- if (!is.null(Y)) {
-            round(Y, 8)
-        } else {
-            matrix(0, routing_people, 1)
-        }
-        routing_group <- if (!is.null(group)) group else rep(0L, routing_people)
-        pattern_count <- nrow(unique(cbind(routing_Y, routing_group)))
+    group_count <- if (is.null(group)) 1L else length(unique(group))
+    pattern_count <- group_count
+    if (!is.null(Y) && simple_structure) {
+        group_id <- if (is.null(group)) 0L else match(group, unique(group))
+        pattern_count <- nrow(unique(cbind(round(Y, 8), group_id)))
     }
+    active_snodes <- if (is.null(group)) snodes else 0
+    total_nodes <- irtc_grid_size(nodes, routing_dimensions, active_snodes)
 
     mixed_categories <- simple_structure && irtmodel == "GPCM" &&
         is.finite(routing_maxK) && routing_maxK > 2L &&
@@ -128,15 +126,25 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     routing_method <- if (mixed_categories) "grid" else method
     grid_routing <- irtc_route_decide(
         routing_method, routing_people, routing_items, routing_dimensions,
-        routing_nodes, routing_maxK, simple_structure, has_covariates,
-        n_patterns=pattern_count
+        routing_nodes, routing_maxK, simple_structure && !mixed_categories, has_covariates,
+        n_patterns=pattern_count, mem_budget_gb=irtc_memory_budget_gb(),
+        nnodes=total_nodes, groups=group_count, n_threads=con$n_threads,
+        stochastic=active_snodes > 0, fast=isTRUE(con$fast)
     )
     if (mixed_categories && method != "grid") {
         grid_routing$reason <- "item maximum scores differ -> grid"
         grid_routing$fell_back <- TRUE
     }
 
-    if (grid_routing$engine == "streaming") {
+    stream <- grid_routing$engine == "streaming"
+    stream_gb <- grid_routing$predicted_streaming_gb
+    irtc_grid_memory_guard(
+        N=routing_people, nnodes=total_nodes, D=routing_dimensions,
+        streaming_possible=!stream && isTRUE(stream_gb <= grid_routing$memory_budget_gb),
+        budget_gb=grid_routing$memory_budget_gb, engine=grid_routing$engine,
+        required_gb=if (stream) stream_gb else grid_routing$predicted_grid_gb
+    )
+    if (stream) {
         streaming_tolerance <- list()
         for (metric in c("deviance", "eap", "moment", "par")) {
             tolerance_name <- paste0("tol_", metric)
@@ -179,11 +187,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         return(result)
     }
 
-    irtc_grid_memory_guard(
-        N=routing_people, nnodes=routing_nodes^routing_dimensions,
-        D=routing_dimensions, streaming_possible=simple_structure && !mixed_categories
-    )
-
     if (progress) {
         cat(display_rule)
         cat("Processing Data     ", paste(Sys.time()), "\n")
@@ -224,10 +227,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         ndim <- dim(Q)[2]
     }
 
-    nnodes <- length(nodes)^ndim
-    if (snodes > 0) {
-        nnodes <- snodes
-    }
+    nnodes <- total_nodes
     irtc_mml_progress_proc_nodes(
         progress=progress, snodes=snodes, nnodes=nnodes,
         skillspace="normal", QMC=QMC

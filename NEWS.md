@@ -4,6 +4,8 @@
   scoring and verification. Reuse the covariance factorization per group.
 * Compute grid moments and weighted counts without repeated posterior-sized
   copies. Recenter near-zero posterior variances before taking square roots.
+* Estimate grid and streaming working memory separately before selecting an
+  engine. Check grid size for fixed-slope models and stochastic nodes too.
 
 * Reuse pairwise covariances across Cronbach's alpha and item deletions.
   Each subset retains its own complete-case fallback and rounding.

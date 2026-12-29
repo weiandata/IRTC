@@ -98,16 +98,16 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
         ndim <- dim(Q)[2]
     }
 
-    nnodes <- length(nodes)^ndim
-    if (snodes > 0) {
-        nnodes <- snodes
-    }
+    nnodes <- irtc_grid_size(nodes, ndim, snodes)
+    maxK <- max(resp, na.rm=TRUE) + 1
+    grid_gb <- irtc_grid_working_gb(nstud, nitems, ndim, nnodes, maxK,
+        groups=if (is.null(group)) 1L else length(unique(group)), stochastic=snodes > 0)
+    irtc_grid_memory_guard(nstud, nnodes, ndim, required_gb=grid_gb)
     irtc_mml_progress_proc_nodes(
         progress=progress, snodes=snodes, nnodes=nnodes,
         skillspace="normal", QMC=QMC
     )
 
-    maxK <- max(resp, na.rm=TRUE) + 1
     modeltype <- if (irtmodel == "RSM") "RSM" else "PCM"
     maxKi <- NULL
     if (!item.elim) {
