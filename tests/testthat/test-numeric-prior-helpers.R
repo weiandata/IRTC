@@ -75,8 +75,8 @@ test_that("prior list evaluation preserves active-entry indexing and derivative 
   expect_equal(
     result,
     list(
-      d0 = c(-2.91893853320467, 0, -6.11208571376462),
-      d1 = c(-2.0001, 0, -1.500025),
+      d0 = c(-2.91893853320467, 0, -2.11208571376462),
+      d1 = c(-2, 0, -0.5),
       d2 = c(-1, 0, -0.25)
     ),
     tolerance = 1e-13

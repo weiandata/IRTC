@@ -186,6 +186,9 @@ irtc <- function(data, model, key=NULL, rules=NULL, q=NULL,
 
     ## --- rare / unobserved score categories ----------------------------------
     rare_categories <- match.arg(rare_categories)
+    if (rare_categories == "prior" && model %in% c("PCM", "GPCM")) {
+        resp <- irtc_rare_restore_scores(resp, data_obj)
+    }
     custom_design <- ("A" %in% names(dots)) ||
         (model %in% c("PCM2", "RSM")) ||
         (!is.null(dots$constraint) && !identical(dots$constraint, "cases"))

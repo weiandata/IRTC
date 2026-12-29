@@ -13,6 +13,10 @@
   Invalid weights fail early. Supply column selectors during import and
   use `pweights` to override weights on a pre-read object.
 
+* Apply 1PL and PCM priors to the corresponding candidate thresholds.
+  Refit models with prior penalties. Prior mode retains internal gaps in
+  unkeyed zero-based PCM and GPCM scores from 0 to 29.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

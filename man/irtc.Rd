@@ -55,8 +55,10 @@ irtc(data, model, key = NULL, rules = NULL, q = NULL,
     \code{"prior"}: keep the observed category structure; thresholds of
     in-range empty categories get a N(0, 4) prior (models \code{"1PL"},
     \code{"PCM"}) or are fixed at the prior mean 0 (models \code{"2PL"},
-    \code{"GPCM"}, whose estimation core does not evaluate priors); such
-    thresholds are marked \code{prior_dominated} in the output.
+    \code{"GPCM"}, whose estimation core does not evaluate priors).
+    For unkeyed PCM and GPCM items, zero-based integer scores in the
+    range 0 to 29 retain internal gaps after automatic recoding.
+    Such thresholds are marked \code{prior_dominated} in the output.
     Categories above the observed maximum have no parameter in either
     mode and are reported as a reduced maximum score. Items answered by
     nobody are removed (\code{W410}) but keep an annotated row in

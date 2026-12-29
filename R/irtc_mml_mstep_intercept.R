@@ -64,6 +64,10 @@ irtc_mml_mstep_intercept <- function( A, xsi, AXsi, B, theta, nnodes, maxK,
             iter=iter, itermin=3
         )
         xsi <- xsi_acceleration$parm
+        if (!is.null(xsi.fixed)) xsi[xsi.fixed[, 1]] <- xsi.fixed[, 2]
+        if (mstep_intercept_method == "optim") {
+            logprior_xsi <- irtc_evaluate_prior(prior_list_xsi, xsi, FALSE)$d0
+        }
     }
 
     xsi_change <- max(abs(xsi - oldxsi))
