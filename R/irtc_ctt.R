@@ -20,10 +20,18 @@ irtc_ctt <- function(x, key=NULL, weights=NULL)
             x <- irtc_score(x, key=key)
             key <- NULL
         }
+        if (is.null(weights)) weights <- x$weights
         resp <- x$resp
     } else if (is.matrix(x) || is.data.frame(x)) {
         resp <- as.data.frame(x, stringsAsFactors=FALSE)
     } else if (inherits(x, "irtc")) {
+        if (is.null(weights)) {
+            weights <- x$pweights
+            ## Engines also store unit weights for unweighted fits.
+            if (is.null(x$usability$weights) && isTRUE(all(weights == 1))) {
+                weights <- NULL
+            }
+        }
         resp <- as.data.frame(x$resp, stringsAsFactors=FALSE)
     } else {
         irtc_stop(code="E301",

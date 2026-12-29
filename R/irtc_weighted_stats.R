@@ -15,10 +15,18 @@
 
 ## Validate case weights and normalize them to mean 1 (sum n). NULL gives
 ## constant weights of 1, which makes every helper below unweighted.
-irtc_prep_case_weights <- function(w, n)
+irtc_prep_case_weights <- function(w, n, normalize=TRUE)
 {
     if (is.null(w)) {
         return(rep(1, n))
+    }
+    if (!is.numeric(w) || !is.null(dim(w))) {
+        irtc_stop(code="E410",
+            en="'weights' must be a numeric vector.",
+            zh="\u6743\u91cd\u5fc5\u987b\u662f\u6570\u503c\u5411\u91cf\u3002",
+            fix_en="Supply one numeric weight per person.",
+            fix_zh="\u8bf7\u4e3a\u6bcf\u4f4d\u53d7\u8bd5\u8005\u63d0\u4f9b\u4e00\u4e2a\u6570\u503c\u6743\u91cd\u3002",
+            class="irtc_error_input")
     }
     w <- as.numeric(w)
     if (length(w) == 1L) {
@@ -34,7 +42,7 @@ irtc_prep_case_weights <- function(w, n)
             fix_zh="\u8bf7\u6309\u76f8\u540c\u7684\u884c\u987a\u5e8f\u4e3a\u6bcf\u4e2a\u6837\u672c\u63d0\u4f9b\u4e00\u4e2a\u6743\u91cd\u3002",
             class="irtc_error_input")
     }
-    if (any(!is.finite(w)) || any(w < 0) || sum(w) <= 0) {
+    if (any(!is.finite(w)) || any(w < 0) || !is.finite(sum(w)) || sum(w) <= 0) {
         irtc_stop(code="E410",
             en="'weights' must be finite, non-negative and not all zero.",
             zh="'weights' \u5fc5\u987b\u4e3a\u6709\u9650\u7684\u975e\u8d1f\u6570\uff0c\u4e14\u4e0d\u80fd\u5168\u4e3a\u96f6\u3002",
@@ -42,7 +50,8 @@ irtc_prep_case_weights <- function(w, n)
             fix_zh="\u8bf7\u68c0\u67e5\u6743\u91cd\u5217\u662f\u5426\u5b58\u5728\u7f3a\u5931\u503c\u6216\u8d1f\u503c\u3002",
             class="irtc_error_input")
     }
-    w * n / sum(w)
+    if (!normalize) return(w)
+    w / sum(w) * n
 }
 
 ## Weighted mean over the non-missing entries of x.

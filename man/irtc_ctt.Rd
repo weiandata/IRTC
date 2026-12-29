@@ -26,7 +26,9 @@ irtc_ctt(x, key = NULL, weights = NULL)
     Cronbach's alpha -- are then computed on the weighted sample, which is
     what a complex-sample survey needs so that the classical statistics
     describe the same population as the weighted IRT estimates. Constant
-    weights reproduce the unweighted results exactly.}
+    weights reproduce the unweighted results exactly. By default an
+    \code{irtc_data} object supplies its imported weights and a fitted
+    model supplies its fitting weights.}
 \item{lang}{Output language, \code{"zh"} or \code{"en"}.}
 \item{\dots}{Ignored.}
 }

@@ -40,7 +40,9 @@ represented population below that person. Pass \code{weights} to override
 the weights stored on the model. The ability estimates and their standard
 errors are person-level quantities and are never weighted. Items declared in the Q matrix but not
 estimated keep a row with \code{status} \code{"dropped_no_response"} or
-\code{"declared_not_estimated"}. See the package file
+\code{"declared_not_estimated"}. When rows were excluded, the additional
+\code{drop_reason} field distinguishes \code{no_response},
+\code{zero_variance} and \code{absent_from_data}. See the package file
 \code{inst/llms.txt} for the full schema reference.
 }
 \usage{
@@ -54,11 +56,14 @@ irtc_json(mod, file = NULL, resp = NULL, pretty = TRUE)
 \item{mod}{A fitted \code{irtc} model object; \code{irtc_json} also
     accepts an \code{irtc_results} object.}
 \item{resp}{The response data; only needed when the model object does not
-    store it (streaming engine).}
+    store it. Supply the cleaned sample in fitted row and column order.
+    Mismatched dimensions or labels raise \code{E403}.}
 \item{weights}{Optional case (sampling) weights, one per person, used for
     the norm-referenced \code{percentile} and \code{t_score} columns and
     for the item statistics. Defaults to the case weights stored on the
-    model; constant weights reproduce the unweighted values exactly.}
+    model. Overrides recompute item diagnostics and ratings. Constant
+    weights reproduce the unweighted values exactly. Invalid vectors
+    raise \code{E410} before extraction.}
 \item{file}{Optional path; when given, the JSON is written there (UTF-8)
     and the path is returned invisibly.}
 \item{pretty}{Logical: pretty-print the JSON?}

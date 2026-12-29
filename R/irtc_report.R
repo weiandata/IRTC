@@ -54,7 +54,13 @@ irtc_report <- function(mod, file, format=NULL,
     if (!dir.exists(out_dir)) {
         dir.create(out_dir, recursive=TRUE)
     }
-    if (is.null(resp)) resp <- mod$resp
+    if (is.null(resp)) {
+        resp <- mod$resp
+    } else {
+        resp <- irtc_validate_response_order(mod, resp)
+        mod$usability$quality <- NULL
+        mod$usability$itemfit <- NULL
+    }
     if (is.null(title)) {
         title <- irtc_tr("IRT Analysis Report", "IRT \u5206\u6790\u62a5\u544a", lang)
     }
@@ -273,6 +279,11 @@ irtc_report_transparency_blocks <- function(mod, lang, detail=TRUE)
 
     ## weights
     w <- u$weights
+    ## Older fits recorded only the imported column, even after an override.
+    if (is.null(u$weight_source) && length(mod$pweights) &&
+        (is.null(w) || !isTRUE(all.equal(w / mean(w), mod$pweights / mean(mod$pweights))))) {
+        if (length(unique(mod$pweights)) > 1L || !is.null(w)) w <- mod$pweights
+    }
     if (!is.null(w) && length(w) > 0L) {
         cv <- stats::sd(w) / mean(w)
         push("p", irtc_tr(

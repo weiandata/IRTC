@@ -41,7 +41,9 @@ irtc(data, model, key = NULL, rules = NULL, q = NULL,
     passed to the estimation as \code{Q}; its dimension names label the
     person-level output. If \code{Q} is also supplied through
     \code{\dots}, the explicit \code{Q} wins and a warning (\code{W419})
-    is raised.}
+    is raised. The lower-case input is ignored before alignment. Order
+    the rows of an explicit \code{Q} to match the retained items. Its
+    column names label the output.}
 \item{on_mismatch}{How to handle items that differ between the Q matrix
     and the data; see \code{\link{irtc_align_q}}.}
 \item{rare_categories}{How to handle score categories nobody reached
@@ -66,7 +68,12 @@ irtc(data, model, key = NULL, rules = NULL, q = NULL,
     detected automatically. The weights are used as \code{pweights} in the
     estimation; if \code{pweights} is also supplied through \code{\dots},
     the explicit \code{pweights} wins and a warning (\code{W418}) is
-    raised.}
+    raised. Supply column selectors on the original table. For an
+    \code{irtc_data} object the columns have already been extracted.
+    A numeric \code{pweights} vector may follow the original or retained
+    rows when completely empty rows were removed. The fitted object's
+    \code{usability} list retains \code{input_weights}, the effective
+    \code{weights} and their \code{weight_source} (column, pweights or none).}
 \item{sheet}{Excel sheet to read (number or name).}
 \item{missing_codes}{Numeric values recoded to \code{NA} during cleaning;
     see \code{\link{irtc_read}}.}

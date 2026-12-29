@@ -32,7 +32,12 @@ irtc_excel <- function(mod, dir=".", prefix="IRTC", lang=irtc_lang(),
     if (!dir.exists(dir)) {
         dir.create(dir, recursive=TRUE)
     }
-    if (is.null(resp)) resp <- mod$resp
+    if (is.null(resp)) {
+        resp <- mod$resp
+    } else {
+        resp <- irtc_validate_response_order(mod, resp)
+        mod$usability$quality <- NULL
+    }
 
     paths <- c(
         quality=file.path(dir, paste0(prefix, "_item_quality.xlsx")),
@@ -251,7 +256,11 @@ irtc_param_table <- function(mod, resp=NULL, weights=NULL)
     ## irtc_itemfit() and irtc_quality() do. Without the responses there is no
     ## p_value and no item names, which would leave the cross-year linking
     ## workbook keyed on generic I1..In.
-    if (is.null(resp)) resp <- mod$resp
+    if (is.null(resp)) {
+        resp <- mod$resp
+    } else {
+        resp <- irtc_validate_response_order(mod, resp)
+    }
     ## p_value sits in the same row as the IRT slope and difficulty, which are
     ## estimated with the sampling weights, so it has to be weighted too.
     if (is.null(weights)) weights <- mod$pweights

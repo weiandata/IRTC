@@ -35,7 +35,8 @@ irtc_read <- function(x, sheet=1, id=NULL, weights=NULL,
                 fix_zh="\u8bf7\u68c0\u67e5\u6587\u4ef6\u8def\u5f84\u548c\u5f53\u524d\u5de5\u4f5c\u76ee\u5f55\uff08getwd()\uff09\u3002",
                 class="irtc_error_data_format", data=list(path=x))
         }
-        raw <- irtc_read_file(x, sheet=sheet, na_strings=na_strings)
+        raw <- irtc_read_file(x, sheet=sheet, na_strings=na_strings,
+            id=id, guess_id=guess_id)
         source_label <- x
         log <- irtc_log_add(log, "read", "I100",
             en=paste0("Read ", nrow(raw), " rows x ", ncol(raw),
@@ -79,8 +80,11 @@ irtc_read <- function(x, sheet=1, id=NULL, weights=NULL,
     }
 
     ## --- 2. Split off person identifier ---------------------------------
-    pid <- NULL
-    dropped <- list()
+    ## Numeric selectors always refer to the original table.
+    if (!is.null(weights)) {
+        if (length(weights) != 1L) weights <- NA_character_
+        if (is.numeric(weights)) weights <- irtc_column_names(raw, weights)
+    }
     id_result <- irtc_split_id(raw, id=id, guess_id=guess_id, log=log)
     raw <- id_result$resp
     pid <- id_result$pid
@@ -96,12 +100,19 @@ irtc_read <- function(x, sheet=1, id=NULL, weights=NULL,
 
     ## --- 3. Cleaning -----------------------------------------------------
     recode_map <- NULL
+    empty_items <- character(0)
+    rows_kept <- NULL
     if (clean) {
         cl <- irtc_clean_resp(raw, missing_codes=missing_codes,
             na_strings=na_strings, recode=recode, log=log)
         raw <- cl$resp
         log <- cl$log
         recode_map <- cl$recode_map
+        empty_items <- cl$empty_items
+        if (!all(cl$rows_kept)) {
+            rows_kept <- cl$rows_kept
+            dropped <- lapply(dropped, function(col) col[rows_kept])
+        }
         ## keep the person ID and weights aligned when empty rows dropped
         if (!is.null(pid) && !is.null(cl$rows_kept)) {
             pid <- pid[cl$rows_kept]
@@ -113,6 +124,7 @@ irtc_read <- function(x, sheet=1, id=NULL, weights=NULL,
 
     out <- list(resp=raw, pid=pid, weights=wgt, dropped=dropped, log=log,
         source=source_label, clean=clean, recode_map=recode_map,
+        empty_items=empty_items, rows_kept=rows_kept,
         package_version=as.character(utils::packageVersion("IRTC")))
     class(out) <- "irtc_data"
     if (verbose) {
@@ -125,7 +137,8 @@ irtc_read <- function(x, sheet=1, id=NULL, weights=NULL,
 ## File readers
 ## --------------------------------------------------------------------------
 
-irtc_read_file <- function(path, sheet=1, na_strings=character(0))
+irtc_read_file <- function(path, sheet=1, na_strings=character(0),
+    id=NULL, guess_id=FALSE)
 {
     ext <- tolower(tools::file_ext(path))
     if (ext %in% c("xlsx", "xls")) {
@@ -137,7 +150,8 @@ irtc_read_file <- function(path, sheet=1, na_strings=character(0))
         return(as.data.frame(df, stringsAsFactors=FALSE))
     }
     if (ext %in% c("csv", "tsv", "txt", "dat")) {
-        return(irtc_read_delim(path, na_strings=na_strings))
+        return(irtc_read_delim(path, na_strings=na_strings, id=id,
+            guess_id=guess_id))
     }
     if (ext %in% c("sav", "zsav", "por", "dta", "sas7bdat", "xpt")) {
         irtc_require("haven",
@@ -165,7 +179,8 @@ irtc_read_file <- function(path, sheet=1, na_strings=character(0))
 }
 
 ## Delimited text reader with encoding and delimiter detection.
-irtc_read_delim <- function(path, na_strings=character(0))
+irtc_read_delim <- function(path, na_strings=character(0), id=NULL,
+    guess_id=FALSE)
 {
     enc <- irtc_detect_encoding(path)
     lines <- readLines(path, n=50L, warn=FALSE, encoding="bytes")
@@ -191,7 +206,23 @@ irtc_read_delim <- function(path, na_strings=character(0))
             class="irtc_error_data_format")
     }
     sep <- irtc_detect_delimiter(lines)
+    ## Protect identifier text before read.table infers numeric columns.
+    classes <- NA
+    if (!is.null(id) || guess_id) {
+        header <- names(utils::read.table(text=lines[1L], header=TRUE,
+            sep=sep, nrows=0L, check.names=FALSE, quote='"', comment.char=""))
+        select <- if (is.null(id)) {
+            tolower(trimws(header)) %in% irtc_id_name_pool()
+        } else if (is.numeric(id)) {
+            seq_along(header) %in% id
+        } else {
+            header %in% id
+        }
+        classes <- rep(NA_character_, length(header))
+        classes[select] <- "character"
+    }
     df <- utils::read.table(path, header=TRUE, sep=sep, na.strings=na_strings,
+        colClasses=classes,
         stringsAsFactors=FALSE, check.names=FALSE, fileEncoding=enc,
         quote="\"", comment.char="", fill=TRUE, blank.lines.skip=TRUE)
     df
@@ -253,12 +284,19 @@ irtc_id_name_pool <- function()
       "\u51c6\u8003\u8bc1", "\u51c6\u8003\u8bc1\u53f7", "\u5e8f\u53f7", "\u5de5\u53f7", "\u88ab\u8bd5", "\u88ab\u8bd5\u7f16\u53f7")
 }
 
+irtc_column_names <- function(resp, index)
+{
+    if (!length(index) || any(!is.finite(index) | index < 1L |
+            index > ncol(resp) | index != trunc(index))) return(NA_character_)
+    colnames(resp)[index]
+}
+
 irtc_split_id <- function(resp, id=NULL, guess_id=TRUE, log)
 {
     pid <- NULL
     dropped <- list()
     if (!is.null(id)) {
-        if (is.numeric(id)) id <- colnames(resp)[id]
+        if (is.numeric(id)) id <- irtc_column_names(resp, id)
         missing_cols <- setdiff(id, colnames(resp))
         if (length(missing_cols) > 0L) {
             irtc_stop(code="E106",
@@ -325,9 +363,6 @@ irtc_split_weights <- function(resp, weights=NULL, guess_weights=TRUE,
     sel <- NULL
     explicit <- !is.null(weights)
     if (explicit) {
-        if (is.numeric(weights)) {
-            weights <- colnames(resp)[as.integer(weights[1L])]
-        }
         weights <- as.character(weights)[1L]
         if (is.na(weights) || !(weights %in% colnames(resp))) {
             irtc_stop(code="E109",
@@ -370,13 +405,13 @@ irtc_split_weights <- function(resp, weights=NULL, guess_weights=TRUE,
             class="irtc_error_data_format",
             data=list(column=sel, n_bad=sum(not_convertible)))
     }
-    if (any(!is.na(wnum) & wnum <= 0)) {
-        n_bad <- sum(!is.na(wnum) & wnum <= 0)
+    n_bad <- sum(is.infinite(wnum) | is.nan(wnum) | (!is.na(wnum) & wnum <= 0))
+    if (n_bad > 0L) {
         irtc_stop(code="E108",
             en=paste0("Weights column '", sel, "' contains ", n_bad,
-                " zero or negative value(s); weights must be positive."),
+                " invalid value(s). Weights must be finite and positive."),
             zh=paste0("\u6743\u91cd\u5217 '", sel, "' \u5305\u542b ", n_bad,
-                " \u4e2a\u96f6\u6216\u8d1f\u503c\uff1b\u6743\u91cd\u5fc5\u987b\u4e3a\u6b63\u6570\u3002"),
+                " \u4e2a\u65e0\u6548\u503c\u3002\u6743\u91cd\u5fc5\u987b\u4e3a\u6709\u9650\u6b63\u6570\u3002"),
             fix_en="Check the weight construction; remove or fix the rows.",
             fix_zh=paste0("\u8bf7\u68c0\u67e5\u6743\u91cd\u7684\u8ba1\u7b97\u8fc7\u7a0b\uff0c",
                 "\u4fee\u6b63\u6216\u5254\u9664\u8fd9\u4e9b\u884c\u3002"),
@@ -426,6 +461,7 @@ irtc_clean_resp <- function(resp, missing_codes=c(-9, -99, 99, 999),
     all_na_col <- vapply(resp, function(col) {
         all(is.na(col) | (is.character(col) & !nzchar(trimws(col))))
     }, logical(1L))
+    empty_items <- colnames(resp)[all_na_col]
     if (any(all_na_col)) {
         log <- irtc_log_add(log, "clean", "I120",
             en=paste0("Dropped ", sum(all_na_col), " completely empty ",
@@ -485,20 +521,15 @@ irtc_clean_resp <- function(resp, missing_codes=c(-9, -99, 99, 999),
         for (j in seq_along(resp)) {
             col <- resp[[j]]
             if (!is.numeric(col)) next
-            for (code_val in missing_codes) {
-                hit <- !is.na(col) & col == code_val
-                if (!any(hit)) next
-                other <- col[!hit]
-                other <- other[!is.na(other)]
-                ## Replace only when the code is clearly outside the
-                ## observed response range: negative codes always, positive
-                ## codes only when far above all remaining values.
-                if (code_val < 0 ||
-                    length(other) == 0L || code_val > max(other) + 1) {
-                    col[hit] <- NA_real_
-                    n_replaced <- n_replaced + sum(hit)
-                }
-            }
+            ## Determine the range once, excluding all reserved codes, so
+            ## that 999 cannot hide 99. Retain plausible scores on long scales.
+            candidate <- !is.na(col) & col %in% missing_codes
+            if (!any(candidate)) next
+            valid <- col[!candidate & !is.na(col)]
+            ceiling_score <- if (length(valid)) max(valid) + 1 else -Inf
+            hit <- candidate & (col < 0 | col > ceiling_score)
+            col[hit] <- NA_real_
+            n_replaced <- n_replaced + sum(hit)
             resp[[j]] <- col
         }
         if (n_replaced > 0L) {
@@ -540,7 +571,7 @@ irtc_clean_resp <- function(resp, missing_codes=c(-9, -99, 99, 999),
         }
     }
 
-    list(resp=resp, log=log, rows_kept=rows_kept,
+    list(resp=resp, log=log, rows_kept=rows_kept, empty_items=empty_items,
         recode_map=if (length(recode_map) > 0L) recode_map else NULL)
 }
 
