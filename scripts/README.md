@@ -103,7 +103,8 @@ both together.
 Set `IRTC_TIMINGS_FILE` to write per-file seconds and assertion counts.
 `scripts/check-verification.R` checks the partition and negative cases.
 
-- `scripts/verify-coverage.R` runs the full instrumented suite. It enforces
+- `scripts/verify-coverage.R` runs the full instrumented suite on macOS in
+  CI. The source partitions and artifact checks use Ubuntu. Coverage enforces
   90% overall and 95% in each of 18 required files before rounding. Missing
   files fail. Set `IRTC_COVERAGE_FILE` for the full per-file CSV.
 - `scripts/verify-lint.R` uses lintr and pkgload. New non-style diagnostics

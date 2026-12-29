@@ -57,7 +57,9 @@ jobs:
 
   verification:
     name: Verification (${{ matrix.task }})
-    runs-on: ubuntu-latest
+    # Full covr instrumentation ran for over 55 minutes on Ubuntu.
+    # Keep the same coverage script and thresholds on the Apple toolchain.
+    runs-on: ${{ matrix.task == 'coverage' && 'macos-latest' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
