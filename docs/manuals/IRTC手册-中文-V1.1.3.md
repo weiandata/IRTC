@@ -800,7 +800,7 @@ m$gmean        # 各组的平均能力（参照组固定为 0）
 | `verify` | 加速后的**误差核查**方式：`"stratified"`（分层抽样，推荐）/`"random"`/`FALSE`（不查） | `"stratified"` |
 | `verify_n` | 核查用多少人 | `3000` |
 | `verify_seed` | 核查抽样的随机种子（保证每次核查可复现） | `1` |
-| `refine` | 如果核查没达标，**自动收紧预算重算**直到达标 | `FALSE` |
+| `refine` | 核查未达标时最多再拟合三次，每次将预算减至前一次的四分之一。最后检查 `accuracy_report$met` | `FALSE` |
 | `tol_deviance` / `tol_eap` / `tol_moment` / `tol_par` | 核查时各指标的容差（偏差/能力分/矩/参数） | 各有默认 |
 
 **C. 多组与正则（高级）**

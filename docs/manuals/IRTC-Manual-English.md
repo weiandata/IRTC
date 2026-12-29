@@ -515,7 +515,7 @@ m$gmean        # group ability means (reference group fixed at 0)
 | **`verify`** | post-acceleration check: `"stratified"`/`"random"`/`FALSE` | `"stratified"` |
 | `verify_n` | verification subsample size | `3000` |
 | `verify_seed` | verification sampling seed (reproducibility) | `1` |
-| `refine` | refit with a tighter ε if the check fails | `FALSE` |
+| `refine` | refit up to three times with a tighter budget if verification fails | `FALSE` |
 | `tol_deviance`/`tol_eap`/`tol_moment`/`tol_par` | per-metric verification tolerances | see §3.6 |
 | **`reg`** | statistical regularization (streaming): `slope_penalty`, `slope_max`, `sigma_shrink`, `sigma_shrink_pooled` | off |
 | `group_structure` | per-group covariance: `"full"` (independent) / `"mean"` (shared cov, free group means) | `"full"` |
@@ -589,11 +589,16 @@ The full `Q^D` grid can still be large. `fast` mode prunes nodes by a **mass bud
 - **each (covariate, group) pattern retains ≥ 1−ε of its mass; the union is kept**, so small special groups are not masked by large ones.
 - a few full-grid burn-in iterations precede pruning; the keep-set is recomputed each iteration as the distribution moves.
 
-**ε is not a guaranteed error**, only a budget of discarded mass. The real guarantee is a **stratified, measured check**: at the final parameters, a full-grid vs pruned-grid E-step over a stratified subsample (ordinary, small groups, high weight, extreme responders, high missingness) reports the **median / 95th-percentile / max** of
+The pruning budget limits discarded mass. Check the measured error at
+the final parameters on a stratified sample. The report compares full
+and pruned grids for relative deviance error, absolute EAP error,
+posterior moment error and one-step parameter change. Each comparison
+reports the median, 95th percentile and maximum.
 
-> deviance relative error, EAP absolute error, posterior-moment error, and one-M-step parameter change,
-
-against per-metric tolerances `tol_*`, with a `met` verdict (all four 95th-percentiles within tolerance); a `warning` if not met; `refine=TRUE` tightens ε and **refits** until met.
+The `met` flag requires all four 95th percentiles to be within their
+respective tolerances. A failed check raises a warning. With `refine=TRUE`,
+the engine refits up to three more times, dividing the budget by four
+each time. Inspect `accuracy_report$met` after the last fit.
 
 ## 3.7 Identification (conventions)
 
