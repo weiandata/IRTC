@@ -164,8 +164,7 @@ irtc_read_file <- function(path, sheet=1, na_strings=character(0),
             dta=haven::read_dta(path),
             sas7bdat=haven::read_sas(path),
             xpt=haven::read_xpt(path))
-        ## Source display formats are not part of the response scale.
-        df <- haven::zap_formats(haven::zap_labels(haven::zap_missing(df)))
+        df <- haven::zap_labels(haven::zap_missing(df))
         return(as.data.frame(df, stringsAsFactors=FALSE))
     }
     irtc_stop(code="E105",
@@ -555,7 +554,12 @@ irtc_clean_resp <- function(resp, missing_codes=c(-9, -99, 99, 999),
             if (length(vals) == 0L) next
             if (any(vals != round(vals))) next
             uv <- sort(unique(vals))
-            if (all(uv == seq_along(uv) - 1L)) next
+            if (all(uv == seq_along(uv) - 1L)) {
+                ## Match the plain numeric vectors returned by recoding.
+                ## Import display attributes do not change category codes.
+                resp[[j]] <- as.vector(col)
+                next
+            }
             if (length(uv) > 30L) next
             mapped <- match(col, uv) - 1L
             mapped[is.na(col)] <- NA_integer_

@@ -153,3 +153,13 @@ test_that("Excel uses supplied responses for quality and parameters together", {
     expect_equal(params$p_value[1], round(mean(x[, 1]), 4))
     expect_equal(quality[[3]][1], round(100 * params$p_value[1], 1))
 })
+
+test_that("zero-based codes become plain vectors without a recoding event", {
+    x <- data.frame(A=structure(c(0, 1, 1), format.spss="F8.2"),
+        B=structure(c(1, 0, 1), format.stata="%10.0g"))
+    out <- irtc_read(x, verbose=FALSE)
+    expect_identical(out$resp$A, c(0, 1, 1))
+    expect_identical(out$resp$B, c(1, 0, 1))
+    expect_false("I124" %in% out$log$code)
+    expect_null(out$recode_map)
+})
