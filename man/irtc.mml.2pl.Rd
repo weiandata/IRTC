@@ -77,7 +77,12 @@ their posterior standard errors (\code{SD.EAP.Dim1}, ...). Streaming-engine
 fits also carry a \code{routing} component (chosen engine and reasoning) and, when
 \code{fast=TRUE} with verification on, an \code{accuracy_report}: a measured,
 stratified approximation check (per-metric error quantiles plus a \code{met}
-verdict), \emph{not} a strict mathematical error bound.
+verdict). The check estimates pruning error at the fitted parameters,
+without bounding differences between separately refitted models.
+\code{prior_mass_dropped} is the case-weighted average discarded prior
+probability across the fitted population. \code{node_fraction_dropped}
+is the fraction of grid points removed. Sampling uses up to \code{verify_n}
+distinct respondents and restores the caller's random number state.
 }
 \section{Missing responses}{
 Both engines treat \code{NA} as missing at random: the item contributes a

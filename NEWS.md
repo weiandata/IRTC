@@ -29,6 +29,10 @@
 * Recompute tiny streaming likelihoods in log space to keep long-form
   respondents in the likelihood, moments and expected counts.
 
+* Check fast-mode accuracy with the fitted regression means, group
+  covariances and weights. Sample distinct respondents and report
+  omitted prior probability separately from the fraction of nodes.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

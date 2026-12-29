@@ -3,12 +3,18 @@ test_that("verify samples strata incl. high-weight, reports quantiles, catches b
   pw <- rep(1, 5000); pw[1:10] <- 40                              # a few high-weight persons
   fit <- IRTC:::irtc_mml_fast_proto(d$resp, d$dim_of, maxK = 2, Q = 21,
                                     fast = TRUE, mass_budget = 1e-3, pweights = pw)
-  rep_ok <- IRTC:::irtc_proto_verify(d$resp, d$dim_of, fit, Q = 21, maxK = 2,
+  # Restoring the case weights exposes tail errors even at this modest budget.
+  expect_warning(
+    weighted <- IRTC:::irtc_proto_verify(d$resp, d$dim_of, fit, Q = 21, maxK = 2,
               pweights = pw, verify_n = 1500, verify_seed = 7,
-              tol = list(deviance = 1e-3, eap = 1e-2, moment = 1e-2, par = 1e-2))
-  expect_true(all(c("deviance_rel", "eap_abs", "moment_abs", "par_change") %in% names(rep_ok)))
-  expect_named(rep_ok$eap_abs, c("median", "p95", "max"))         # quantiles, not just max
-  expect_true(any(rep_ok$strata == "high_weight"))               # high-weight stratum present
+              tol = list(deviance = 1e-3, eap = 1e-2, moment = 1e-2, par = 1e-2)),
+    "accuracy verification")
+  expect_false(weighted$met)
+  expect_gt(unname(weighted$eap_abs["p95"]), weighted$tol$eap)
+  expect_gt(unname(weighted$moment_abs["p95"]), weighted$tol$moment)
+  expect_true(all(c("deviance_rel", "eap_abs", "moment_abs", "par_change") %in% names(weighted)))
+  expect_named(weighted$eap_abs, c("median", "p95", "max"))         # quantiles, not just max
+  expect_true(any(weighted$strata == "high_weight"))               # high-weight stratum present
 
   # an over-aggressive budget should fail the verdict
   bad <- IRTC:::irtc_mml_fast_proto(d$resp, d$dim_of, maxK = 2, Q = 21,
