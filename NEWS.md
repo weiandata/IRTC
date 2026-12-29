@@ -13,6 +13,30 @@
   Invalid weights fail early. Supply column selectors during import and
   use `pweights` to override weights on a pre-read object.
 
+* Apply 1PL and PCM priors to the corresponding candidate thresholds.
+  Refit models with prior penalties. Prior mode retains internal gaps in
+  unkeyed zero-based PCM and GPCM scores from 0 to 29.
+
+* Resolve regression formulas before routing, use grid estimation for
+  grid-only options and retain group labels, codes, means and covariance
+  matrices in streaming summaries. Refit previously ignored designs.
+
+* Evaluate the returned parameters for likelihood and person statistics.
+  Report the stopping reason and selected grid iteration. Both engines
+  normalize deterministic quadrature, count respondents with observations
+  for ICs and use log((n+2)/24) per parameter for adjusted BIC.
+
+* Recompute tiny streaming likelihoods in log space to keep long-form
+  respondents in the likelihood, moments and expected counts.
+
+* Check fast-mode accuracy with the fitted regression means, group
+  covariances and weights. Sample distinct respondents and report
+  omitted prior probability separately from the fraction of nodes.
+
+* Respect single-row regression initializers, solve free grid regression
+  coefficients conditional on fixed effects, and retain singleton groups
+  in grid moments and counts.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

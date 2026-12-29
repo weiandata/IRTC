@@ -97,7 +97,7 @@ test_that("criteria helper computes the supported penalties", {
     expect_equal(criteria$AIC, 108)
     expect_equal(criteria$AIC3, 112)
     expect_equal(criteria$BIC, 100 + log(50) * 4)
-    expect_equal(criteria$aBIC, 100 + log(48 / 24) * 4)
+    expect_equal(criteria$aBIC, 100 + log(52 / 24) * 4)
     expect_equal(criteria$CAIC, 100 + (log(50) + 1) * 4)
     expect_equal(criteria$AICc, 108 + 2 * 4 * 5 / 45)
     expect_equal(criteria$GHP, 108 / 20)

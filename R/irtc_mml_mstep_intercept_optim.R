@@ -8,21 +8,24 @@
 irtc_mml_mstep_intercept_optim <- function( xsi, n.ik, prior_list_xsi, nitems, A,
         AXsi, B, theta, nnodes, maxK, Msteps, xsi.fixed, eps=1E-40)
 {
-    NX <- length(xsi)
-    oldxsi <- xsi
+    free <- seq_along(xsi)
+    if (!is.null(xsi.fixed)) {
+        xsi[xsi.fixed[, 1]] <- xsi.fixed[, 2]
+        free <- setdiff(free, xsi.fixed[, 1])
+    }
+    counts <- array(0, dim=dim(n.ik)[1:3])
+    for (g in seq_len(dim(n.ik)[4])) {
+        counts <- counts + n.ik[, , , g]
+    }
 
-    posterior_xsi <- function(x) {
+    posterior_xsi <- function(candidate) {
+        x <- xsi
+        x[free] <- candidate
         rprobs <- irtc_mml_calc_prob(
             iIndex=1:nitems, A=A, AXsi=AXsi, B=B,
             xsi=x, theta=theta, nnodes=nnodes, maxK=maxK,
             recalc=TRUE
         )$rprobs
-
-        G <- dim(n.ik)[4]
-        counts <- array(0, dim=dim(n.ik)[1:3])
-        for (group_index in 1:G) {
-            counts <- counts + n.ik[, , , group_index]
-        }
 
         rprobs <- aperm(rprobs, c(3, 1, 2))
         rprobs[is.na(rprobs)] <- 0
@@ -36,35 +39,30 @@ irtc_mml_mstep_intercept_optim <- function( xsi, n.ik, prior_list_xsi, nitems, A
         }
 
         logprior <- irtc_evaluate_prior(
-            prior_list=prior_list_xsi, parameter=xsi, derivatives=FALSE
+            prior_list=prior_list_xsi, parameter=x, derivatives=FALSE
         )$d0
         -(log_likelihood + sum(logprior))
     }
 
-    lower <- rep(-Inf, NX)
-    upper <- rep(Inf, NX)
-    if (!is.null(xsi.fixed)) {
-        eps0 <- 1e-4
-        lower[xsi.fixed[, 1]] <- xsi.fixed[, 2] - eps0
-        upper[xsi.fixed[, 1]] <- xsi.fixed[, 2] + eps0
+    se.xsi <- numeric(length(xsi))
+    if (length(free)) {
+        optimization <- stats::optim(
+            par=xsi[free], fn=posterior_xsi, method="L-BFGS-B",
+            control=list(maxit=Msteps)
+        )
+        increment <- irtc_trim_increment(
+            increment=optimization$par - xsi[free], max.increment=1,
+            trim_increment="cut"
+        )
+        xsi[free] <- xsi[free] + increment
+        hessian <- stats::optimHess(xsi[free], posterior_xsi)
+        se.xsi[free] <- tryCatch(
+            sqrt(diag(chol2inv(chol(hessian)))),
+            error=function(e) NA_real_
+        )
     }
-
-    optimization <- stats::optim(
-        par=xsi, fn=posterior_xsi, method="L-BFGS-B",
-        lower=lower, upper=upper, control=list(maxit=Msteps),
-        hessian=TRUE
-    )
-    xsi <- optimization$par
-
-    increment <- xsi - oldxsi
-    increment <- irtc_trim_increment(
-        increment=increment, max.increment=1, trim_increment="cut"
-    )
-    xsi <- oldxsi + increment
-
-    se.xsi <- sqrt(diag(solve(optimization$hessian)))
     logprior_xsi <- irtc_evaluate_prior(
-        prior_list=prior_list_xsi, parameter=xsi
+        prior_list=prior_list_xsi, parameter=xsi, derivatives=FALSE
     )$d0
 
     list(xsi=xsi, se.xsi=se.xsi, logprior_xsi=logprior_xsi)

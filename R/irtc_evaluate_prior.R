@@ -21,7 +21,7 @@ irtc_evaluate_prior <- function(prior_list, parameter, derivatives=TRUE, h=1E-4)
                 prior_pp <- prior_list[[entry_pp]]
                 density_pp <- prior_pp[[1]]
                 args_pp <- prior_pp[[2]]
-                parameter_pp <- parameter[pp]
+                parameter_pp <- parameter[entry_pp]
                 d0[entry_pp] <- irtc_prior_eval_log_density_one_parameter(
                     density_pp=density_pp, args_pp=args_pp,
                     parameter_pp=parameter_pp
@@ -29,11 +29,11 @@ irtc_evaluate_prior <- function(prior_list, parameter, derivatives=TRUE, h=1E-4)
                 if (derivatives) {
                     d1[entry_pp] <- irtc_prior_eval_log_density_one_parameter(
                         density_pp=density_pp, args_pp=args_pp,
-                        parameter_pp=parameter_pp + h, deriv=1
+                        parameter_pp=parameter_pp, deriv=1
                     )
                     d2[entry_pp] <- irtc_prior_eval_log_density_one_parameter(
                         density_pp=density_pp, args_pp=args_pp,
-                        parameter_pp=parameter_pp - h, deriv=2
+                        parameter_pp=parameter_pp, deriv=2
                     )
                 }
             }

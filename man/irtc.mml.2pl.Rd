@@ -28,14 +28,18 @@ irtc.mml.2pl(resp, Y = NULL, group = NULL, irtmodel = "2PL",
 \item{Y}{Optional covariate matrix for the latent regression.}
 \item{group}{Optional integer vector of group identifiers for multiple groups.}
 \item{irtmodel}{The estimated model: one of \code{"2PL"}, \code{"GPCM"}, \code{"GPCM.design"}, \code{"2PL.groups"}, \code{"GPCM.groups"}.}
-\item{formulaY}{Optional formula for the latent regression (with \code{dataY}).}
+\item{formulaY}{Optional formula for the latent regression (with \code{dataY}).
+It takes precedence over \code{Y}. Both engines use the same predictors
+with the formula intercept removed. Supply complete, row-aligned data.}
 \item{dataY}{Optional covariate data frame used with \code{formulaY}.}
 \item{ndim}{Number of latent dimensions (when no \code{Q}/\code{B} is given).}
 \item{pid}{Optional vector of person identifiers.}
 \item{xsi.fixed}{Optional matrix (index, value) fixing item intercept parameters.}
 \item{xsi.inits}{Optional matrix of initial item parameters.}
 \item{beta.fixed}{Optional matrix fixing regression coefficients, or \code{FALSE}.}
-\item{beta.inits}{Optional matrix of initial regression coefficients.}
+\item{beta.inits}{Optional matrix of initial regression coefficients.
+Each row gives a predictor index, dimension index and starting value.
+Fixed coefficients take precedence.}
 \item{variance.fixed}{Optional matrix fixing covariance entries.}
 \item{variance.inits}{Optional initial covariance matrix.}
 \item{est.variance}{Logical: estimate the covariance matrix? (default \code{FALSE}).}
@@ -57,6 +61,16 @@ irtc.mml.2pl(resp, Y = NULL, group = NULL, irtmodel = "2PL",
 When \code{fast=TRUE} the streaming engine prunes quadrature nodes by a calibrated \code{mass_budget} (default \code{1e-3}): after a few full-grid burn-in iterations it drops the lowest-importance nodes holding at most that fraction of the combined prior-and-posterior mass, retained per (covariate, group) pattern and unioned so extreme responders and small groups are protected. \code{mass_budget} is a pruning budget, \emph{not} a guaranteed error. The real accuracy is \emph{measured}: with \code{verify="stratified"} (default) a stratified subsample (groups, high weights, extreme responders, high-missingness; \code{verify_n}, \code{verify_seed}) is run through both the full and pruned grids at the final parameters, and the per-metric error quantiles (deviance / EAP / posterior moments / one-M-step parameter change, against \code{tol_deviance}/\code{tol_eap}/\code{tol_moment}/\code{tol_par}) are returned in \code{accuracy_report} with a \code{met} verdict. \code{refine=TRUE} refits with a tighter budget until the tolerances are met.}
 }
 \value{
+The fit includes \code{converged} and \code{termination_reason}
+(\code{"converged"} or \code{"maxiter"}). Grid fits also identify the
+lowest objective iteration in \code{selected_iteration}. The reported
+likelihood and posterior scores use the returned parameters. Deterministic
+quadrature normalizes the prior over the nodes. Information criteria use
+the number of persons with at least one observed response. The adjusted
+BIC penalty is \eqn{p \log((n+2)/24)}. AICc is undefined when
+\eqn{n \le p+1} and is returned as \code{NA}.
+
+
 An object of class \code{irtc} (see \code{\link{irtc.mml}}) with, in addition,
 the estimated slope array \code{B} and the slope parameter vector. \code{ic} is a
 one-row data frame from either engine. The \code{person} table carries the
@@ -65,7 +79,12 @@ their posterior standard errors (\code{SD.EAP.Dim1}, ...). Streaming-engine
 fits also carry a \code{routing} component (chosen engine and reasoning) and, when
 \code{fast=TRUE} with verification on, an \code{accuracy_report}: a measured,
 stratified approximation check (per-metric error quantiles plus a \code{met}
-verdict), \emph{not} a strict mathematical error bound.
+verdict). The check estimates pruning error at the fitted parameters,
+without bounding differences between separately refitted models.
+\code{prior_mass_dropped} is the case-weighted average discarded prior
+probability across the fitted population. \code{node_fraction_dropped}
+is the fraction of grid points removed. Sampling uses up to \code{verify_n}
+distinct respondents and restores the caller's random number state.
 }
 \section{Missing responses}{
 Both engines treat \code{NA} as missing at random: the item contributes a
@@ -95,6 +114,16 @@ equivalent to \code{irtmodel = "2PL"}: with two categories the generalised
 partial credit model reduces to the two-parameter logistic. Switching to
 \code{"GPCM"} therefore does not by itself change the model; only
 \code{ndim} / \code{Q} do.
+}
+\section{Routing and groups}{
+Automatic routing uses the grid engine for fixed or initial parameters,
+free latent variances, custom variance functions, ridge regression and
+stochastic nodes. Explicit streaming rejects incompatible specifications.
+Use \code{xsi.fixed} for fixed thresholds. Threshold priors are unsupported
+in these slope models. A grouped streaming fit stores one-based \code{group}
+codes into \code{groups}, a covariance matrix per group and, in the absence
+of predictors, group means in \code{gmean}. With covariates the mean is
+\code{Y} times \code{beta}. Include any desired group contrasts in the design.
 }
 \section{Mixed-category GPCM}{
 When GPCM items have different observed maximum scores, estimation uses the

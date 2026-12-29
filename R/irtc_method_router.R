@@ -17,7 +17,7 @@ irtc_route_decide <- function(method, N, I, D, Q, maxK, simple_structure,
   if (method == "streaming") {
     if (!supported)
       stop("method='streaming' unsupported for this model ",
-           "(within-item / non-simple structure); use method='grid'.", call. = FALSE)
+           "(non-simple structure or grid-only options); use method='grid'.", call. = FALSE)
     return(list(engine = "streaming", reason = "user: streaming",
                 predicted_mem_gb = grid_mem_gb, predicted_speedup = NA_real_,
                 fell_back = FALSE))
@@ -25,7 +25,7 @@ irtc_route_decide <- function(method, N, I, D, Q, maxK, simple_structure,
   # auto
   if (!supported)
     return(list(engine = "grid",
-                reason = "unsupported model (within-item structure) -> grid",
+                reason = "non-simple structure or grid-only options -> grid",
                 predicted_mem_gb = grid_mem_gb, predicted_speedup = NA_real_,
                 fell_back = TRUE))
   # cost model (per iteration): streaming adds a per-pattern density term

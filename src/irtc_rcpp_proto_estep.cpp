@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 #include <cmath>
+#include <limits>
 #include <algorithm>
 using namespace Rcpp;
 
@@ -25,6 +26,7 @@ struct Accum {                       // per-thread accumulators
     std::vector<double> M2;          // G*D*D per-group second moments (weighted)
     std::vector<double> wsum;        // length G per-group weight sums
     std::vector<double> nodeocc;     // length TP aggregate posterior occupancy (gated)
+    bool invalid = false;
     double dev;                      // weighted sum of -2*log(normalizer)
 };
 
@@ -59,35 +61,66 @@ static void estep_block(int p0, int p1,
             double* Ld = &L[(long)d*Q];
             for (int q = 0; q < Q; q++) Ld[q] *= pj[q];
         }
-        // grid pass: joint, normalizer, marginals, person-local M2
-        for (long i = 0; i < (long)D*Q; i++) marg[i] = 0.0;
-        for (long i = 0; i < (long)D*D; i++) m2p[i] = 0.0;
+        // Retain the product path for ordinary forms. If even the sum is
+        // tiny, recompute this respondent in log space, including the prior.
+        double offset = 0.0;
+        bool logarithmic = false;
+        auto log_joint = [&](long g) {
+            double value = std::log(gw[g]);
+            for (int d = 0; d < D; d++)
+                value += L[(long)d*Q + gridcoord[g + (long)d*TP]];
+            return value;
+        };
+        auto joint = [&](long g) {
+            if (logarithmic) return std::exp(log_joint(g) - offset);
+            double value = gw[g];
+            for (int d = 0; d < D; d++) value *= L[(long)d*Q + cc[d]];
+            return value;
+        };
         double norm = 0.0;
-        for (long g = 0; g < TP; g++){
-            for (int d = 0; d < D; d++) cc[d] = gridcoord[g + (long)d*TP];
-            double jnt = gw[g];
-            for (int d = 0; d < D; d++) jnt *= L[(long)d*Q + cc[d]];
-            if (jnt == 0.0) continue;
-            norm += jnt;
-            for (int d = 0; d < D; d++) marg[(long)d*Q + cc[d]] += jnt;
-            for (int d = 0; d < D; d++){
-                double xd = xnode[cc[d]];
-                for (int e = d; e < D; e++) m2p[d*D + e] += jnt * xd * xnode[cc[e]];
+        for (int pass = 0; pass < 2; pass++){
+            if (pass == 1){
+                logarithmic = true;
+                std::fill(L.begin(), L.end(), 0.0);
+                for (int j = 0; j < I; j++){
+                    int c = resp[p + (long)j*N];
+                    if (c == NA_INTEGER || c < 0 || c >= maxK) continue;
+                    const double* pj = probs + ((long)j*maxK + c)*Q;
+                    double* Ld = &L[(long)dimj[j]*Q];
+                    for (int q = 0; q < Q; q++) Ld[q] += std::log(pj[q]);
+                }
+                offset = -std::numeric_limits<double>::infinity();
+                for (long g = 0; g < TP; g++) offset = std::max(offset, log_joint(g));
+                if (!std::isfinite(offset)) { acc.invalid = true; return; }
             }
+            norm = 0.0;
+            std::fill(marg.begin(), marg.end(), 0.0);
+            std::fill(m2p.begin(), m2p.end(), 0.0);
+            for (long g = 0; g < TP; g++){
+                for (int d = 0; d < D; d++) cc[d] = gridcoord[g + (long)d*TP];
+                double jnt = joint(g);
+                if (jnt == 0.0) continue;
+                norm += jnt;
+                for (int d = 0; d < D; d++) marg[(long)d*Q + cc[d]] += jnt;
+                for (int d = 0; d < D; d++){
+                    double xd = xnode[cc[d]];
+                    for (int e = d; e < D; e++) m2p[d*D + e] += jnt * xd * xnode[cc[e]];
+                }
+            }
+            if (norm > 1e-250) break;
         }
-        if (norm <= 0.0) continue;
+        if (!(norm > 0.0) || !std::isfinite(norm)) { acc.invalid = true; return; }
         double inv = 1.0 / norm;
         for (long i = 0; i < (long)D*Q; i++) marg[i] *= inv;
         double* M2g = &acc.M2[(size_t)gp*D*D];
         for (int d = 0; d < D; d++)
             for (int e = d; e < D; e++) M2g[d*D + e] += w * m2p[d*D + e] * inv;
         acc.wsum[gp] += w;
-        acc.dev += -2.0 * w * std::log(norm);
+        acc.dev += -2.0 * w * (std::log(norm) + offset);
         if (!acc.nodeocc.empty()){                  // gated: aggregate posterior per node
             for (long g = 0; g < TP; g++){
                 for (int d = 0; d < D; d++) cc[d] = gridcoord[g + (long)d*TP];
-                double jnt = gw[g];
-                for (int d = 0; d < D; d++) jnt *= L[(long)d*Q + cc[d]];
+                double jnt = joint(g);
                 if (jnt != 0.0) acc.nodeocc[g] += w * jnt * inv;
             }
         }
@@ -158,6 +191,9 @@ Rcpp::List irtc_rcpp_proto_estep(IntegerMatrix resp, IntegerVector dimj,
                 std::ref(accs[t]), eap_ptr, eapsd_ptr);
         }
         for (auto& th : pool) th.join();
+        // Only the main thread may signal an R error.
+        for (const auto& a : accs)
+            if (a.invalid) Rcpp::stop("No finite positive marginal likelihood for a response pattern.");
         Rcpp::checkUserInterrupt();
     }
 

@@ -175,7 +175,10 @@ irtc_report_diagnostics_blocks <- function(mod, resp, lang, detail=TRUE)
 
     ## convergence
     maxiter <- tryCatch(mod$control$maxiter, error=function(e) NULL)
-    converged <- is.null(maxiter) || is.na(maxiter) || mod$iter < maxiter
+    converged <- mod$converged
+    if (is.null(converged)) {
+        converged <- is.null(maxiter) || is.na(maxiter) || mod$iter < maxiter
+    }
     dh <- mod$deviance.history
     dev_change <- NA_real_
     if (!is.null(dh) && is.matrix(dh) && nrow(dh) >= 2L) {

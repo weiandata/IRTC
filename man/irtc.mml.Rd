@@ -47,7 +47,9 @@ irtc.mml(resp, Y = NULL, group = NULL, irtmodel = "1PL",
 \item{xsi.fixed}{An optional matrix with two columns for fixing item parameters: parameter index and fixed value.}
 \item{xsi.inits}{An optional matrix of initial item parameter values.}
 \item{beta.fixed}{An optional matrix for fixing regression coefficients, or \code{FALSE} to estimate all.}
-\item{beta.inits}{An optional matrix of initial regression coefficients.}
+\item{beta.inits}{An optional matrix of initial regression coefficients.
+Each row gives a predictor index, dimension index and starting value.
+Fixed coefficients take precedence.}
 \item{variance.fixed}{An optional matrix for fixing entries of the covariance matrix.}
 \item{variance.inits}{An optional initial covariance matrix.}
 \item{est.variance}{Logical: should the covariance matrix be estimated?}
@@ -63,12 +65,25 @@ irtc.mml(resp, Y = NULL, group = NULL, irtmodel = "1PL",
 \item{variance.Npars}{The number of estimated parameters in a user-constrained covariance matrix.}
 \item{item.elim}{Logical: should items with no observed responses in a category be eliminated?}
 \item{verbose}{Logical: print progress during estimation?}
-\item{control}{A list of control arguments for the estimation (e.g. \code{maxiter}, \code{conv}, \code{snodes}, \code{nodes}). Performance-related elements: \code{n_threads} (threads for the parallel E-step; default and maximum = 2), \code{fast} (logical, default \code{FALSE}; opt-in approximate mode that prunes negligible-weight quadrature nodes), and \code{fast_threshold} (pruning cutoff, default \code{1e-6}).}
+\item{control}{A list of control arguments for the estimation (e.g. \code{maxiter}, \code{conv}, \code{snodes}, \code{nodes}). A non-null \code{prior_list_xsi} selects the numerical posterior
+optimizer. Its entries follow the threshold indices, with \code{NULL} for
+unpenalized parameters and, for example, \code{list("norm", list(mean=0, sd=2))}
+for a normal prior. Fixed thresholds stay fixed. Performance-related elements: \code{n_threads} (threads for the parallel E-step; default and maximum = 2), \code{fast} (logical, default \code{FALSE}; opt-in approximate mode that prunes negligible-weight quadrature nodes), and \code{fast_threshold} (pruning cutoff, default \code{1e-6}).}
 \item{object, x}{An object of class \code{irtc} as produced by \code{irtc.mml}.}
 \item{file}{An optional file name; if supplied, summary output is written there.}
 \item{\dots}{Further arguments passed to methods.}
 }
 \value{
+The fit includes \code{converged} and \code{termination_reason}
+(\code{"converged"} or \code{"maxiter"}). Grid fits also identify the
+lowest objective iteration in \code{selected_iteration}. The reported
+likelihood and posterior scores use the returned parameters. Deterministic
+quadrature normalizes the prior over the nodes. Information criteria use
+the number of persons with at least one observed response. The adjusted
+BIC penalty is \eqn{p \log((n+2)/24)}. AICc is undefined when
+\eqn{n \le p+1} and is returned as \code{NA}.
+
+
 An object of class \code{irtc}, a list with (among others) the components:
 \item{xsi}{A data frame of estimated item parameters and standard errors.}
 \item{beta}{The estimated latent regression coefficients.}

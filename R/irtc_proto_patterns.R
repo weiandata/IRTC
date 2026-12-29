@@ -40,3 +40,35 @@ irtc_proto_gls_beta <- function(Y, Etheta, w) {
   beta[is.na(beta)] <- 0
   matrix(beta, ncol = ncol(Etheta))
 }
+
+# Shared by EM, final scoring and both verification passes. Each prior
+# column belongs to a (conditional mean, group) pattern.
+irtc_proto_inputs <- function(gridx, x, a, b, maxK, Sigma, group0, gmean, Y, beta) {
+  if (is.null(Y) && !is.list(Sigma)) {
+    pattern <- integer(length(group0))
+    gw <- matrix(.mvn_grid_mass(gridx, Sigma), ncol = 1L)
+  } else {
+    mu <- if (is.null(Y)) gmean[group0 + 1L, , drop = FALSE] else Y %*% beta
+    patt <- irtc_proto_build_patterns(mu, group0)
+    pattern <- patt$pattern
+    gw <- vapply(seq_len(nrow(patt$mu)), function(k) {
+      S <- if (is.list(Sigma)) Sigma[[patt$group[k] + 1L]] else Sigma
+      .mvn_grid_mass(sweep(gridx, 2, patt$mu[k, ]), S)
+    }, numeric(nrow(gridx)))
+    dim(gw) <- c(nrow(gridx), nrow(patt$mu))
+  }
+  block <- maxK * length(x)
+  probs <- numeric(length(a) * block)
+  for (j in seq_along(a)) {
+    probs[(j - 1L) * block + seq_len(block)] <- irtc_proto_item_probs(a[j], b[j, ], x, maxK)
+  }
+  list(pattern = pattern, gw = gw, probs = probs)
+}
+
+irtc_proto_dropped_mass <- function(inputs, keep, w) {
+  if (length(keep) == nrow(inputs$gw)) return(0)
+  dropped <- 1 - vapply(seq_len(ncol(inputs$gw)), function(k) {
+    sum(inputs$gw[keep, k])
+  }, numeric(1))
+  max(0, sum(w * dropped[inputs$pattern + 1L]) / sum(w))
+}

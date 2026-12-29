@@ -12,7 +12,7 @@ irtc_summary_print_ic_description <- function(crit)
         AIC3="AIC3=-2*LL + 3*p",
         AICc="AICc=-2*LL + 2*p + 2*p*(p+1)/(n-p-1)  (bias corrected AIC)",
         BIC="BIC=-2*LL + log(n)*p",
-        aBIC="aBIC=-2*LL + log((n-2)/24)*p  (adjusted BIC)",
+        aBIC="aBIC=-2*LL + log((n+2)/24)*p  (adjusted BIC)",
         CAIC="CAIC=-2*LL + [log(n)+1]*p  (consistent AIC)",
         GHP="GHP=( -LL + p ) / (#Persons * #Items)  (Gilula-Haberman log penalty)"
     )

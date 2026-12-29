@@ -28,7 +28,7 @@ test_that("beta initialization without covariates creates intercept and case anc
   expect_identical(result$beta, matrix(0, nrow = 1, ncol = 2))
 })
 
-test_that("beta initialization labels covariates and preserves vector indexing behavior", {
+test_that("beta initialization labels covariates and sets just the requested coefficient", {
   result <- IRTC:::irtc_mml_inits_beta(
     Y = matrix(c(2, 3, 4), ncol = 1),
     formulaY = NULL, dataY = NULL,
@@ -44,7 +44,7 @@ test_that("beta initialization labels covariates and preserves vector indexing b
   expect_identical(result$W, matrix(c(4, 12, 12, 38), 2, 2,
     dimnames = list(c("Intercept", "Y1"), c("Intercept", "Y1"))))
   expect_null(result$beta.fixed)
-  expect_identical(result$beta, matrix(c(7, 7), nrow = 2, ncol = 1))
+  expect_identical(result$beta, matrix(c(0, 7), nrow = 2, ncol = 1))
 })
 
 test_that("null covariates become group indicators in multiple groups", {

@@ -28,13 +28,14 @@ summary_irtc <- function(object, file=NULL, ...)
     cat("Number of iterations", "=", object$iter, "\n")
 
     control <- object$control
+    node_count <- if (is.null(object$theta)) object$nnodes else nrow(object$theta)
     if (control$snodes == 0) {
-        cat("Numeric integration with", dim(object$theta)[1], "integration points\n")
+        cat("Numeric integration with", node_count, "integration points\n")
     } else {
         if (control$QMC) {
-            cat("Quasi Monte Carlo integration with", dim(object$theta)[1], "integration points\n")
+            cat("Quasi Monte Carlo integration with", node_count, "integration points\n")
         } else {
-            cat("Monte Carlo integration with", dim(object$theta)[1], "integration points\n")
+            cat("Monte Carlo integration with", node_count, "integration points\n")
         }
     }
 
@@ -71,25 +72,33 @@ summary_irtc <- function(object, file=NULL, ...)
     cat("Covariances and Variances\n")
     variance <- object$variance
     if (object$G > 1) {
-        grouped_variance <- stats::aggregate(variance, list(object$group), mean)
-        variance <- grouped_variance[, 2]
+        if (!is.list(variance)) {
+            variance <- lapply(split(variance, object$group), function(v) matrix(mean(v)))
+        }
+        names(variance) <- paste0("Group", object$groups)
+        print(lapply(variance, round, digits=3))
+        if (is.null(object$Y) && !is.null(object$gmean)) {
+            cat("\nGroup means\n")
+            means <- object$gmean
+            rownames(means) <- names(variance)
+            print(round(means, 5))
+        }
+    } else {
+        print(round(variance, 3))
     }
-    displayed_variance <- round(variance, 3)
-    if (object$G > 1) {
-        names(displayed_variance) <- paste0("Group", object$groups)
-    }
-    print(displayed_variance)
 
     cat(separator)
     cat("Correlations and Standard Deviations (in the diagonal)\n")
-    if (object$G > 1) {
-        correlation_display <- sqrt(variance)
-        names(correlation_display) <- paste0("Group", object$groups)
-    } else {
-        correlation_display <- stats::cov2cor(variance)
-        diag(correlation_display) <- sqrt(diag(variance))
+    display_cor <- function(v) {
+        r <- stats::cov2cor(v)
+        diag(r) <- sqrt(diag(v))
+        round(r, 3)
     }
-    irtc_round_data_frame_print(obji=correlation_display, digits=3)
+    if (is.list(variance)) {
+        print(lapply(variance, display_cor))
+    } else {
+        print(display_cor(variance))
+    }
 
     cat(separator)
     cat("Regression Coefficients\n")

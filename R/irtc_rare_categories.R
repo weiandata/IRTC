@@ -20,6 +20,22 @@
 ## Scan: compare declared and observed categories per item
 ## --------------------------------------------------------------------------
 
+## Restore gaps in zero-based scores only, within the reader's 30-category
+## limit. A key or scoring rule has already replaced the original options.
+irtc_rare_restore_scores <- function(resp, data_obj)
+{
+    maps <- data_obj$recode_map
+    eligible <- setdiff(intersect(names(maps), names(resp)),
+                        data_obj$score_info$scored_items)
+    for (item in eligible) {
+        codes <- maps[[item]]
+        if (min(codes) == 0 && max(codes) < 30) {
+            resp[[item]] <- codes[resp[[item]] + 1L]
+        }
+    }
+    resp
+}
+
 irtc_rare_scan <- function(resp, q=NULL)
 {
     items <- colnames(resp)

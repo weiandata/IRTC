@@ -51,13 +51,36 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
 
     method <- match.arg(method)
     routing_people <- nrow(resp)
+    if (!is.null(formulaY)) formulaY <- stats::as.formula(formulaY)
+    Y <- irtc_regression_design(Y, formulaY, dataY, routing_people)
+    if ((!is.null(group) && (length(group) != routing_people || anyNA(group))) ||
+        (!is.null(pweights) && (length(pweights) != routing_people ||
+            any(!is.finite(pweights)) || any(pweights < 0) || sum(pweights) <= 0))) {
+        irtc_stop(code="E412",
+            en="Check group and pweights for incorrect length, missing values or invalid weights.",
+            zh="\u8bf7\u68c0\u67e5\u5206\u7ec4\u548c\u6743\u91cd\u7684\u957f\u5ea6\u3001\u7f3a\u5931\u503c (missing values)\u53ca\u6743\u91cd\u6709\u6548\u6027\u3002",
+            fix_en="Supply one group and one finite nonnegative weight per row with positive total weight.",
+            fix_zh="\u8bf7\u4e3a\u6bcf\u884c\u63d0\u4f9b\u6709\u6548\u5206\u7ec4\u548c\u6709\u9650\u975e\u8d1f\u6743\u91cd\uff0c\u4e14\u603b\u6743\u91cd\u987b\u4e3a\u6b63\u3002",
+            class="irtc_error_estimation")
+    }
+    if (!is.null(con$prior_list_xsi)) {
+        irtc_stop(code="E413",
+            en="The 2PL and GPCM engines do not estimate threshold priors.",
+            zh="2PL \u548c GPCM \u5f15\u64ce\u4e0d\u652f\u6301\u9608\u503c\u5148\u9a8c\u3002",
+            fix_en="Use xsi.fixed for fixed thresholds or irtc.mml for PCM priors.",
+            fix_zh="\u56fa\u5b9a\u9608\u503c\u8bf7\u4f7f\u7528 xsi.fixed\uff0cPCM \u5148\u9a8c\u8bf7\u4f7f\u7528 irtc.mml\u3002",
+            class="irtc_error_estimation")
+    }
     routing_items <- ncol(resp)
     routing_maxK <- max(resp, na.rm=TRUE) + 1L
     routing_nodes <- length(con$nodes)
     advanced_specification <- (
         !is.null(A) || !is.null(B) || !is.null(B.fixed) ||
         !is.null(est.slopegroups) || !is.null(E) || !is.null(xsi.fixed) ||
-        !is.null(variance.fixed)
+        !is.null(variance.fixed) || !is.null(variance.inits) || est.variance ||
+        !is.null(xsi.inits) || !is.null(beta.fixed) || !is.null(beta.inits) ||
+        !is.null(userfct.variance) || !is.null(variance.Npars) ||
+        !is.null(gamma.init) || !item.elim || snodes > 0 || ridge != 0
     )
     has_covariates <- !is.null(Y) || !is.null(group) || !is.null(pweights)
     model_supported_by_streaming <- irtmodel %in% c("2PL", "GPCM")
@@ -87,9 +110,9 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     }
 
     pattern_count <- 1L
-    if (has_covariates && simple_structure) {
+    if ((!is.null(Y) || !is.null(group)) && simple_structure) {
         routing_Y <- if (!is.null(Y)) {
-            round(as.matrix(Y), 6)
+            round(Y, 8)
         } else {
             matrix(0, routing_people, 1)
         }
@@ -114,25 +137,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     }
 
     if (grid_routing$engine == "streaming") {
-        if (!is.null(Y) && anyNA(Y)) {
-            stop(
-                "Y contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-        if (!is.null(group) && anyNA(group)) {
-            stop(
-                "group contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-        if (!is.null(pweights) && anyNA(pweights)) {
-            stop(
-                "pweights contains missing values; resolve them before estimation.",
-                call.=FALSE
-            )
-        }
-
         streaming_tolerance <- list()
         for (metric in c("deviance", "eap", "moment", "par")) {
             tolerance_name <- paste0("tol_", metric)
@@ -164,6 +168,8 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             reg=con$reg, CALL=CALL, control=con, pid=pid
         )
         result$routing <- grid_routing
+        result$formulaY <- formulaY
+        result$Q <- Q
         if (verbose) {
             cat(sprintf(
                 "[irtc] engine: %s (%s)\n",
@@ -219,8 +225,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         ndim <- dim(Q)[2]
     }
 
-    betaConv <- FALSE
-    varConv <- FALSE
     nnodes <- length(nodes)^ndim
     if (snodes > 0) {
         nnodes <- snodes
@@ -250,7 +254,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     }
     design_result <- NULL
 
-    B_orig <- B
+    B_design <- B_orig <- B
     np <- dim(A)[[3]]
     xsi_index_result <- irtc_mml_proc_est_xsi_index(A, xsi.inits, xsi.fixed)
     np <- xsi_index_result$np
@@ -270,16 +274,14 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     var.indices <- group_result$var.indices
 
     regression_result <- irtc_mml_inits_beta(
-        Y=Y, formulaY=formulaY, dataY=dataY, G=G, group=group,
+        Y=Y, formulaY=NULL, dataY=NULL, G=G, group=group,
         groups=groups, nstud=nstud, pweights=pweights, ridge=ridge,
         beta.fixed=beta.fixed, xsi.fixed=xsi.fixed, constraint="cases",
         ndim=ndim, beta.inits=beta.inits
     )
     Y <- regression_result$Y
     nullY <- regression_result$nullY
-    formulaY <- regression_result$formulaY
     nreg <- regression_result$nreg
-    W <- regression_result$W
     YYinv <- regression_result$YYinv
     beta.fixed <- regression_result$beta.fixed
     beta <- regression_result$beta
@@ -317,24 +319,18 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     ItemMax <- xsi_result$ItemMax
     equal.categ <- xsi_result$equal.categ
 
-    xsi.min.deviance <- xsi
-    beta.min.deviance <- beta
-    variance.min.deviance <- variance
 
     node_result <- irtc_mml_create_nodes(
         snodes=snodes, nodes=nodes, ndim=ndim, QMC=QMC
     )
     theta <- node_result$theta
     theta2 <- node_result$theta2
-    thetawidth <- node_result$thetawidth
     theta0.samp <- node_result$theta0.samp
     thetasamp.density <- node_result$thetasamp.density
 
     deviance <- 0
     deviance.history <- irtc_deviance_history_init(maxiter=maxiter)
     iter <- 0
-    a02 <- a1 <- 999
-    a4 <- 999
     basispar <- NULL
 
     if (irtmodel == "GPCM.design") {
@@ -375,59 +371,30 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     se.xsi <- 0 * xsi
     se.B <- 0 * B
 
-    hwt.min <- 0
-    rprobs.min <- 0
-    AXsi.min <- 0
-    B.min <- 0
-    deviance.min <- 1E100
-    itemwt.min <- 0
-    se.xsi.min <- se.xsi
-    se.B.min <- se.B
+    best <- NULL
+    converged <- FALSE
     B_change <- 0
-    mpr <- round(seq(1, np, len=10))
-
-    while (((!betaConv | !varConv) | ((a1 > conv) | (a4 > conv) |
-            (a02 > convD))) & (iter < maxiter)) {
-        iter <- iter + 1
+    evaluate <- function(prune) {
+        irtc_grid_estep(A, B, xsi, maxcat, theta, theta2, theta0.samp,
+            snodes, Y, beta, variance, YSD, unidim_simplify, resp, resp.ind,
+            resp.ind.list, n_threads, prune, fast_threshold)
+    }
+    state <- evaluate(fast)
+    while (iter < maxiter && !converged) {
+        iter <- iter + 1L
         irtc_mml_progress_em0(progress=progress, iter=iter, disp=display_rule)
-
-        if (snodes > 0) {
-            stochastic_result <- irtc_mml_update_stochastic_nodes(
-                theta0.samp=theta0.samp, variance=variance,
-                snodes=snodes, beta=beta, theta=theta
-            )
-            theta <- stochastic_result$theta
-            theta2 <- stochastic_result$theta2
-            thetasamp.density <- stochastic_result$thetasamp.density
-        }
-        olddeviance <- deviance
-
-        probability_result <- irtc_mml_calc_prob(
-            iIndex=1:nitems, A=A, AXsi=AXsi, B=B, xsi=xsi,
-            theta=theta, nnodes=nnodes, maxK=maxK, recalc=TRUE,
-            maxcat=maxcat, use_rcpp=TRUE
-        )
-        rprobs <- probability_result$rprobs
-        AXsi <- probability_result$AXsi
-
-        gwt <- irtc_stud_prior(
-            theta=theta, Y=Y, beta=beta, variance=variance,
-            nstud=nstud, nnodes=nnodes, ndim=ndim, YSD=YSD,
-            unidim_simplify=unidim_simplify, snodes=snodes
-        )
-        res.hwt <- irtc_calc_posterior(
-            rprobs=rprobs, gwt=gwt, resp=resp, nitems=nitems,
-            resp.ind.list=resp.ind.list, normalization=TRUE,
-            thetasamp.density=thetasamp.density, snodes=snodes,
-            resp.ind=resp.ind, avoid.zerosum=TRUE, n_threads=n_threads,
-            fast=fast, fast_threshold=fast_threshold
-        )
-        hwt <- res.hwt$hwt
+        theta <- state$theta
+        theta2 <- state$theta2
+        thetasamp.density <- state$density
+        AXsi <- state$AXsi
+        rprobs <- state$rprobs
+        hwt <- state$hwt
 
         mstep_regression <- irtc_mml_mstep_regression(
             resp=resp, hwt=hwt, resp.ind=resp.ind,
             pweights=pweights, pweightsM=pweightsM, Y=Y,
             theta=theta, theta2=theta2, YYinv=YYinv, ndim=ndim,
+            restrictions=regression_result$restrictions,
             nstud=nstud, beta.fixed=beta.fixed, variance=variance,
             Variance.fixed=variance.fixed, group=group, G=G,
             snodes=snodes, thetasamp.density=thetasamp.density,
@@ -442,12 +409,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         variance_acceleration <- mstep_regression$variance_acceleration
         variance_change <- mstep_regression$variance_change
         beta_change <- mstep_regression$beta_change
-        if (beta_change < conv) {
-            betaConv <- TRUE
-        }
-        if (variance_change < conv) {
-            varConv <- TRUE
-        }
 
         slope_statistics <- irtc_mml_2pl_sufficient_statistics_item_slope(
             hwt=hwt, theta=theta, cResp=cResp, pweights=pweights,
@@ -493,40 +454,29 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             se.B <- slope_result$se.B
             basispar <- slope_result$basispar
             B_acceleration <- slope_result$B_acceleration
-            a4 <- B_change <- slope_result$B_change
+            B_change <- slope_result$B_change
         }
 
+        state <- evaluate(fast)
         deviance_result <- irtc_mml_compute_deviance(
-            loglike_num=res.hwt$rfx, loglike_sto=res.hwt$rfx,
-            snodes=snodes, thetawidth=thetawidth, pweights=pweights,
-            deviance=deviance, deviance.history=deviance.history,
-            iter=iter
+            loglike_num=state$marginal, loglike_sto=state$marginal,
+            snodes=snodes, thetawidth=1, pweights=pweights,
+            deviance=deviance
         )
         deviance <- deviance_result$deviance
-        deviance.history <- deviance_result$deviance.history
-        a01 <- rel_deviance_change <- deviance_result$rel_deviance_change
-        a02 <- deviance_change <- deviance_result$deviance_change
-        if (con$dev_crit == "relative") {
-            a02 <- a01
-        }
+        deviance.history[iter, 2] <- deviance
+        deviance_change <- deviance_result$deviance_change
+        rel_deviance_change <- deviance_result$rel_deviance_change
+        change <- if (con$dev_crit == "relative") rel_deviance_change else deviance_change
+        converged <- iter > 1L && change <= convD &&
+            max(xsi_change, beta_change, variance_change, B_change) <= conv
 
-        if (deviance < deviance.min) {
-            xsi.min.deviance <- xsi
-            beta.min.deviance <- beta
-            variance.min.deviance <- variance
-            hwt.min <- hwt
-            AXsi.min <- AXsi
-            B.min <- B
-            deviance.min <- deviance
-            itemwt.min <- itemwt
-            se.xsi.min <- se.xsi
-            se.B.min <- se.B
+        if (is.null(best) || deviance < best$deviance) {
+            best <- list(iter=iter, deviance=deviance, state=state, xsi=xsi,
+                beta=beta, variance=variance, B=B, se.xsi=se.xsi, se.B=se.B,
+                basispar=basispar)
         }
-
-        a1 <- xsi_change
-        a2 <- beta_change
-        a3 <- variance_change
-        devch <- -(deviance - olddeviance)
+        devch <- -deviance_result$deviance_change_signed
         irtc_mml_progress_em(
             progress=progress, deviance=deviance,
             deviance_change=deviance_change, iter=iter,
@@ -537,16 +487,26 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         )
     }
 
-    xsi <- xsi.min.deviance
-    beta <- beta.min.deviance
-    variance <- variance.min.deviance
-    hwt <- hwt.min
-    AXsi <- AXsi.min
-    B <- B.min
-    deviance <- deviance.min
-    itemwt <- itemwt.min
-    se.xsi <- se.xsi.min
-    se.B <- se.B.min
+    xsi <- best$xsi
+    beta <- best$beta
+    variance <- best$variance
+    B <- best$B
+    se.xsi <- best$se.xsi
+    se.B <- best$se.B
+    basispar <- best$basispar
+    state <- if (fast && !snodes) evaluate(FALSE) else best$state
+    theta <- state$theta
+    thetasamp.density <- state$density
+    hwt <- state$hwt
+    AXsi <- state$AXsi
+    rprobs <- state$rprobs
+    itemwt <- if (nomiss) {
+        matrix(colSums(hwt * pweights), nrow=ncol(hwt), ncol=nitems)
+    } else {
+        crossprod(hwt, resp.ind * pweights)
+    }
+    deviance <- irtc_mml_compute_deviance(state$marginal, state$marginal,
+        snodes, 1, pweights)$deviance
 
     AXsi <- irtc_mml_include_NA_AXsi(
         AXsi=AXsi, maxcat=maxcat, A=A, xsi=xsi
@@ -559,7 +519,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         nstud=nstud100, deviance=deviance, xsi=xsi,
         xsi.fixed=xsi.fixed, beta=beta, beta.fixed=beta.fixed,
         ndim=ndim, variance.fixed=variance.fixed, G=G,
-        irtmodel=irtmodel, B_orig=B_orig, B.fixed=B.fixed, E=E,
+        irtmodel=irtmodel, B_orig=B_design, B.fixed=B.fixed, E=E,
         est.variance=est.variance, resp=resp,
         est.slopegroups=est.slopegroups,
         variance.Npars=variance.Npars, group=group, AXsi=AXsi,
@@ -628,8 +588,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
                 " with deviance ", round(deviance.history[devmin, 2], 3),
                 sep=""
             ), "\n")
-            cat("The corresponding estimates are\n")
-            cat("  xsi.min.deviance\n  beta.min.deviance \n  variance.min.deviance\n\n")
         }
         cat("\nStart: ", paste(started_at))
         cat("\nEnd: ", paste(finished_at), "\n")
@@ -642,7 +600,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     xsi <- xsi_frame
 
     res.hwt <- irtc_calc_posterior(
-        rprobs=rprobs, gwt=1 + 0 * gwt, resp=resp,
+        rprobs=rprobs, gwt=matrix(1, nstud, nnodes), resp=resp,
         nitems=nitems, resp.ind.list=resp.ind.list,
         normalization=FALSE, thetasamp.density=thetasamp.density,
         snodes=snodes, resp.ind=resp.ind, n_threads=n_threads
@@ -652,7 +610,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         variance=variance, beta=beta, Y=Y
     )
 
-    deviance.history <- deviance.history[1:iter, ]
+    deviance.history <- deviance.history[seq_len(iter), , drop=FALSE]
     result <- list(
         "xsi"=xsi,
         "beta"=beta, "variance"=variance,
@@ -687,7 +645,8 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         "ic"=ic, thetasamp.density=thetasamp.density,
         "deviance.history"=deviance.history,
         "control"=con1a, "irtmodel"=irtmodel,
-        "iter"=iter,
+        "iter"=iter, selected_iteration=best$iter, converged=converged,
+        termination_reason=if (converged) "converged" else "maxiter",
         "printxsi"=printxsi, "YSD"=YSD, CALL=CALL,
         latreg_stand=latreg_stand
     )

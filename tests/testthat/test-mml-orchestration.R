@@ -19,7 +19,7 @@ test_that("irtc.mml assembles a stable one-dimensional EM result", {
         c(-2.52313670221269, rep(-1.8704514686815, 3)),
         tolerance=1e-12
     )
-    expect_equal(fit$deviance, 99.5282722891151, tolerance=1e-12)
+    expect_equal(fit$deviance, reference_grid_deviance(fit), tolerance=1e-12)
     expect_equal(nrow(fit$person), 30)
     expect_equal(dim(fit$post), c(30, 7))
     expect_equal(fit$control$n_threads, 1L)
@@ -44,5 +44,5 @@ test_that("item constraint route switches the main entry to PCM2", {
         as.numeric(fit$xsi$xsi), c(2.02394146330176, 3.19517496806195),
         tolerance=1e-12
     )
-    expect_equal(fit$deviance, 218.96383996933, tolerance=1e-12)
+    expect_equal(fit$deviance, reference_grid_deviance(fit), tolerance=1e-12)
 })

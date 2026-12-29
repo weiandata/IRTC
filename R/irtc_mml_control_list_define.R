@@ -29,6 +29,9 @@ irtc_mml_control_list_define <- function(control, envir, irtc_fct,
     }
 
     con[names(control)] <- control
+    if (irtc_fct == "irtc.mml" && !is.null(con$prior_list_xsi)) {
+        con$mstep_intercept_method <- "optim"
+    }
     con$n_threads <- suppressWarnings(as.integer(con$n_threads)[1L])
     if (is.na(con$n_threads) || con$n_threads < 1L) {
         con$n_threads <- 1L

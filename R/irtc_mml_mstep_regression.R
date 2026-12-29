@@ -10,7 +10,7 @@ irtc_mml_mstep_regression <- function( resp, hwt,  resp.ind,
     snodes=0, thetasamp.density=NULL, nomiss=FALSE, iter=1E9,
     min.variance=0, userfct.variance=NULL,
     variance_acceleration=NULL, est.variance=TRUE, beta=NULL,
-    latreg_use=FALSE, gwt=NULL, importance_sampling=FALSE )
+    latreg_use=FALSE, gwt=NULL, importance_sampling=FALSE, restrictions=NULL )
 {
     variance.fixed <- Variance.fixed
     beta_old <- beta
@@ -58,40 +58,41 @@ irtc_mml_mstep_regression <- function( resp, hwt,  resp.ind,
 
     beta <- YYinv %*% sumbeta
     sumsig2 <- matrix(sumsig2, nrow=ndim, ncol=ndim)
-    if (G == 1) {
-        variance <- (sumsig2 - crossprod(sumbeta, beta))/nstud
-    }
-
     if (!is.null(beta.fixed)) {
+        if (is.null(restrictions) && ncol(Y) > 1L) {
+            restrictions <- irtc_regression_restrictions(
+                crossprod(Y, pweights * Y), beta.fixed, ndim
+            )
+        }
+        for (d in seq_along(restrictions)) {
+            r <- restrictions[[d]]
+            if (is.null(r)) next
+            beta[r$free, d] <- r$inverse %*% (sumbeta[r$free, d] - r$offset)
+        }
         beta[beta.fixed[, 1:2, drop=FALSE]] <- beta.fixed[, 3]
-        beta <- as.matrix(beta, ncol=ndim)
     }
 
-    if (!is.null(variance.fixed)) {
-        variance[variance.fixed[, 1:2, drop=FALSE]] <- variance.fixed[, 3]
-        variance[variance.fixed[, c(2, 1), drop=FALSE]] <- variance.fixed[, 3]
-    }
-
-    if (G > 1) {
-        if (snodes > 0) {
-            hwt <- hwt / snodes
-            hwt <- hwt / rowSums(hwt)
+    if (G == 1) {
+        if (ncol(Y) == 1L && !is.null(beta.fixed) && all(beta.fixed[, 3] == 0)) {
+            ## Preserve centered latent variance for the location-only model.
+            variance <- (sumsig2 - crossprod(sumbeta, YYinv %*% sumbeta)) / nstud
+        } else {
+            mu <- Y %*% beta
+            cross <- crossprod(sumbeta, beta)
+            variance <- (sumsig2 - cross - t(cross) +
+                crossprod(mu, pweights * mu)) / nstud
         }
-
-        for (group_index in 1:G) {
-            group_students <- which(group == group_index)
-            thetabar <- hwt[group_students, ] %*% theta
-            sumbeta <- crossprod(
-                Y[group_students, ], thetabar*pweights[group_students]
-            )
-            sumsig2 <- colSums(
-                (pweights[group_students]*hwt[group_students, ]) %*% theta2
-            )
-            sumsig2 <- matrix(sumsig2, ndim, ndim)
-            variance[group_students] <- (
-                sumsig2 - crossprod(sumbeta, beta)
-            ) / sum(pweights[group_students])
+        if (!is.null(variance.fixed)) {
+            variance[variance.fixed[, 1:2, drop=FALSE]] <- variance.fixed[, 3]
+            variance[variance.fixed[, c(2, 1), drop=FALSE]] <- variance.fixed[, 3]
         }
+    } else {
+        ## The grouped grid engine is unidimensional. Compute each person's
+        ## conditional residual second moment once, including singleton groups.
+        mu <- as.vector(Y %*% beta)
+        residual <- as.vector(hwt %*% theta2) - 2 * mu * as.vector(thetabar) + mu^2
+        totals <- rowsum(cbind(pweights * residual, pweights), group)
+        variance <- (totals[, 1] / totals[, 2])[group]
     }
 
     eps <- 1E-10
