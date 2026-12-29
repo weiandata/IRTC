@@ -73,7 +73,10 @@ test_that("node fraction and omitted prior probability are distinct", {
     x <- matrix(rbinom(120 * 6, 1, 0.5), 120)
     dims <- rep(1L, 6)
     z <- IRTC:::irtc_mml_fast_proto(x, dims, Q=21, fast=TRUE, burnin=1, maxiter=4)
-    v <- suppressWarnings(IRTC:::irtc_proto_verify(x, dims, z, 21, 2))
+    warnings <- testthat::capture_warnings(
+        v <- IRTC:::irtc_proto_verify(x, dims, z, 21, 2))
+    expect_equal(length(warnings), as.integer(!v$met))
+    if (!v$met) expect_match(warnings, "accuracy verification")
     mass <- dnorm(z$nodes)
     expect_equal(v$prior_mass_dropped, sum(mass[-z$keep]) / sum(mass), tolerance=1e-10)
     expect_equal(v$node_fraction_dropped, 1 - length(z$keep) / length(mass))

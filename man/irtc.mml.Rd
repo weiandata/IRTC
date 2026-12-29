@@ -47,7 +47,9 @@ irtc.mml(resp, Y = NULL, group = NULL, irtmodel = "1PL",
 \item{xsi.fixed}{An optional matrix with two columns for fixing item parameters: parameter index and fixed value.}
 \item{xsi.inits}{An optional matrix of initial item parameter values.}
 \item{beta.fixed}{An optional matrix for fixing regression coefficients, or \code{FALSE} to estimate all.}
-\item{beta.inits}{An optional matrix of initial regression coefficients.}
+\item{beta.inits}{An optional matrix of initial regression coefficients.
+Each row gives a predictor index, dimension index and starting value.
+Fixed coefficients take precedence.}
 \item{variance.fixed}{An optional matrix for fixing entries of the covariance matrix.}
 \item{variance.inits}{An optional initial covariance matrix.}
 \item{est.variance}{Logical: should the covariance matrix be estimated?}

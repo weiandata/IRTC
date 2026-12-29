@@ -37,7 +37,9 @@ with the formula intercept removed. Supply complete, row-aligned data.}
 \item{xsi.fixed}{Optional matrix (index, value) fixing item intercept parameters.}
 \item{xsi.inits}{Optional matrix of initial item parameters.}
 \item{beta.fixed}{Optional matrix fixing regression coefficients, or \code{FALSE}.}
-\item{beta.inits}{Optional matrix of initial regression coefficients.}
+\item{beta.inits}{Optional matrix of initial regression coefficients.
+Each row gives a predictor index, dimension index and starting value.
+Fixed coefficients take precedence.}
 \item{variance.fixed}{Optional matrix fixing covariance entries.}
 \item{variance.inits}{Optional initial covariance matrix.}
 \item{est.variance}{Logical: estimate the covariance matrix? (default \code{FALSE}).}

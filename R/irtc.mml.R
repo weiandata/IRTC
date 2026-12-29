@@ -158,7 +158,6 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
     nullY <- regression_result$nullY
     formulaY <- regression_result$formulaY
     nreg <- regression_result$nreg
-    W <- regression_result$W
     YYinv <- regression_result$YYinv
     beta.fixed <- regression_result$beta.fixed
     beta <- regression_result$beta
@@ -253,6 +252,7 @@ irtc.mml <- function( resp, Y=NULL, group=NULL,  irtmodel="1PL",
             resp=resp, hwt=hwt, resp.ind=resp.ind,
             pweights=pweights, pweightsM=pweightsM, Y=Y,
             theta=theta, theta2=theta2, YYinv=YYinv, ndim=ndim,
+            restrictions=regression_result$restrictions,
             nstud=nstud, beta.fixed=beta.fixed, variance=variance,
             Variance.fixed=variance.fixed, group=group, G=G,
             snodes=snodes, nomiss=nomiss,

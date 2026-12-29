@@ -50,3 +50,53 @@ test_that("group summaries keep observed factor levels in both dimensions", {
             function(s) any(grepl(s, out)), logical(1))))
     }
 })
+
+test_that("grid regression solves conditional normal equations for a fixed intercept", {
+    h <- matrix(c(.75, .25, .25, .75), 2)
+    x <- c(1, 2)
+    Y <- cbind(1, x)
+    for (b in c(0, 0.4)) {
+        result <- irtc_mml_mstep_regression(
+            matrix(0, 2, 1), h, matrix(1, 2, 1), c(1, 1), matrix(1, 2, 1),
+            Y, matrix(c(-1, 1)), matrix(1, 2), solve(crossprod(Y)), 1, 2,
+            matrix(c(1, 1, b), 1), matrix(2), NULL, NULL, 1, beta=matrix(0, 2))
+        e <- c(-0.5, 0.5)
+        a <- sum(x * (e - b)) / sum(x^2)
+        expect_equal(as.numeric(result$beta), c(b, a))
+        expect_equal(as.numeric(result$variance), mean(0.75 + (e - b - a * x)^2) + 1e-10)
+    }
+})
+
+test_that("grid group moments and counts support a singleton", {
+    set.seed(916)
+    x <- matrix(rbinom(100 * 6, 1, 0.5), 100)
+    g <- c(rep("north", 99), "south")
+    w <- c(rep(1, 99), 4)
+    m <- irtc.mml.2pl(x, method="grid", group=g, pweights=w, verbose=FALSE,
+                       control=list(maxiter=2))
+    expect_true(all(is.finite(m$variance)))
+    expect_equal(m$pi.k[, 2], m$post[100, ], tolerance=1e-10)
+    expect_equal(sum(m$n.ik[, , , 2]), ncol(x) * w[100] / mean(w))
+    expect_error(irtc.mml.2pl(x, method="grid", group=g, verbose=FALSE,
+                 pweights=c(rep(1, 99), 0)), "E412")
+})
+
+test_that("a single beta initializer changes one entry and respects constraints", {
+    b <- irtc_mml_inits_beta(matrix(1:4), NULL, NULL, 1, NULL, NULL, 4,
+        rep(1, 4), 0, matrix(c(1, 1, 0.2), 1), NULL, "cases", 2,
+        matrix(c(2, 2, -0.4), 1))
+    expect_equal(b$beta, diag(c(0.2, -0.4)))
+    expect_null(b$restrictions[[2]])
+    expect_equal(b$restrictions[[1]]$free, 2)
+})
+
+test_that("a fully constrained regression has no free coefficients", {
+    set.seed(529)
+    x <- matrix(rbinom(120 * 8, 1, 0.5), 120)
+    y <- data.frame(z=seq(0, 2, length.out=120))
+    fixed <- rbind(c(1, 1, 0), c(2, 1, 0.1))
+    m <- irtc.mml(x, formulaY=~z, dataY=y, beta.fixed=fixed,
+                  control=list(maxiter=2), verbose=FALSE)
+    expect_equal(as.numeric(m$beta), c(0, 0.1))
+    expect_equal(m$ic$Nparsbeta, 0)
+})

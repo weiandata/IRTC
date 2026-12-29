@@ -33,6 +33,10 @@
   covariances and weights. Sample distinct respondents and report
   omitted prior probability separately from the fraction of nodes.
 
+* Respect single-row regression initializers, solve free grid regression
+  coefficients conditional on fixed effects, and retain singleton groups
+  in grid moments and counts.
+
 # IRTC 1.1.2
 
 Correctness release for the multidimensional streaming estimation path,

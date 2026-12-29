@@ -56,6 +56,12 @@ irtc_mml_inits_beta <- function(Y, formulaY, dataY, G, group, groups, nstud,
         nreg <- G - 1
     }
 
+    if (G > 1 && any(rowsum(pweights, group) <= 0)) {
+        irtc_stop(code="E412", en="A group has zero total weight.",
+            zh="\u67d0\u7ec4\u7684\u603b\u6743\u91cd\u4e3a\u96f6\u3002",
+            fix_en="Check the weights in each group.",
+            fix_zh="\u8bf7\u68c0\u67e5\u5404\u7ec4\u7684\u6743\u91cd\u3002", class="irtc_error_estimation")
+    }
     W <- t(Y * pweights) %*% Y
     if (ridge > 0) {
         diag(W) <- diag(W) + ridge
@@ -76,11 +82,30 @@ irtc_mml_inits_beta <- function(Y, formulaY, dataY, G, group, groups, nstud,
 
     beta <- matrix(0, nrow=nreg+1, ncol=ndim)
     if (!is.null(beta.inits)) {
-        beta[beta.inits[, 1:2]] <- beta.inits[, 3]
+        beta[beta.inits[, 1:2, drop=FALSE]] <- beta.inits[, 3]
     }
 
+    if (!is.null(beta.fixed)) {
+        beta[beta.fixed[, 1:2, drop=FALSE]] <- beta.fixed[, 3]
+    }
     list(
         Y=Y, nullY=nullY, formulaY=formulaY, nreg=nreg,
-        W=W, YYinv=YYinv, beta.fixed=beta.fixed, beta=beta
+        W=W, YYinv=YYinv, beta.fixed=beta.fixed, beta=beta,
+        restrictions=irtc_regression_restrictions(W, beta.fixed, ndim)
     )
+}
+
+## Cache the free normal equations. Fixed coefficients contribute to the
+## right-hand side of the solve on each dimension.
+irtc_regression_restrictions <- function(W, fixed, ndim)
+{
+    if (is.null(fixed) || nrow(W) == 1L) return(NULL)
+    lapply(seq_len(ndim), function(d) {
+        rows <- which(fixed[, 2] == d)
+        index <- fixed[rows, 1]
+        free <- setdiff(seq_len(nrow(W)), index)
+        if (!length(rows) || !length(free)) return(NULL)
+        list(free=free, inverse=irtc_import_MASS_ginv(X=W[free, free, drop=FALSE]),
+             offset=W[free, index, drop=FALSE] %*% fixed[rows, 3])
+    })
 }

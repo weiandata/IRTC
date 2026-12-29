@@ -282,7 +282,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     Y <- regression_result$Y
     nullY <- regression_result$nullY
     nreg <- regression_result$nreg
-    W <- regression_result$W
     YYinv <- regression_result$YYinv
     beta.fixed <- regression_result$beta.fixed
     beta <- regression_result$beta
@@ -374,7 +373,6 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
 
     best <- NULL
     converged <- FALSE
-    logprior_xsi <- NULL
     B_change <- 0
     evaluate <- function(prune) {
         irtc_grid_estep(A, B, xsi, maxcat, theta, theta2, theta0.samp,
@@ -396,6 +394,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
             resp=resp, hwt=hwt, resp.ind=resp.ind,
             pweights=pweights, pweightsM=pweightsM, Y=Y,
             theta=theta, theta2=theta2, YYinv=YYinv, ndim=ndim,
+            restrictions=regression_result$restrictions,
             nstud=nstud, beta.fixed=beta.fixed, variance=variance,
             Variance.fixed=variance.fixed, group=group, G=G,
             snodes=snodes, thetasamp.density=thetasamp.density,
@@ -462,13 +461,12 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         deviance_result <- irtc_mml_compute_deviance(
             loglike_num=state$marginal, loglike_sto=state$marginal,
             snodes=snodes, thetawidth=1, pweights=pweights,
-            deviance=deviance, logprior_xsi=logprior_xsi
+            deviance=deviance
         )
         deviance <- deviance_result$deviance
         deviance.history[iter, 2] <- deviance
         deviance_change <- deviance_result$deviance_change
         rel_deviance_change <- deviance_result$rel_deviance_change
-        penalty_xsi <- deviance_result$penalty_xsi
         change <- if (con$dev_crit == "relative") rel_deviance_change else deviance_change
         converged <- iter > 1L && change <= convD &&
             max(xsi_change, beta_change, variance_change, B_change) <= conv
@@ -476,7 +474,7 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
         if (is.null(best) || deviance < best$deviance) {
             best <- list(iter=iter, deviance=deviance, state=state, xsi=xsi,
                 beta=beta, variance=variance, B=B, se.xsi=se.xsi, se.B=se.B,
-                logprior=logprior_xsi, basispar=basispar)
+                basispar=basispar)
         }
         devch <- -deviance_result$deviance_change_signed
         irtc_mml_progress_em(
@@ -507,10 +505,8 @@ irtc.mml.2pl <- function( resp, Y=NULL, group=NULL,  irtmodel="2PL",
     } else {
         crossprod(hwt, resp.ind * pweights)
     }
-    final <- irtc_mml_compute_deviance(state$marginal, state$marginal,
-        snodes, 1, pweights, logprior_xsi=best$logprior)
-    deviance <- final$deviance
-    penalty_xsi <- final$penalty_xsi
+    deviance <- irtc_mml_compute_deviance(state$marginal, state$marginal,
+        snodes, 1, pweights)$deviance
 
     AXsi <- irtc_mml_include_NA_AXsi(
         AXsi=AXsi, maxcat=maxcat, A=A, xsi=xsi

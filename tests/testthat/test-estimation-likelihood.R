@@ -17,19 +17,19 @@ check_binary_marginal <- function(m, x, weights) {
     ll <- sum(w * log(rowSums(joint)))
     eap <- as.vector(posterior %*% t)
     sd <- sqrt(as.vector(posterior %*% (t^2)) - eap^2)
-    expect_equal(m$ic$loglike, ll, tolerance=1e-10)
-    expect_equal(m$deviance, -2 * ll, tolerance=1e-10)
-    expect_equal(m$person[[grep("^EAP", names(m$person))[1]]], eap, tolerance=1e-9)
-    expect_equal(m$person[[grep("^SD.EAP", names(m$person))[1]]], sd, tolerance=1e-9)
-    expect_equal(m$ic$n, sum(rowSums(!is.na(x)) > 0))
-    expect_equal(m$ic$AIC, -2 * ll + 2 * m$ic$np)
-    expect_equal(m$ic$aBIC, -2 * ll + log((m$ic$n + 2) / 24) * m$ic$np)
-    expect_equal(m$ic$GHP, m$ic$AIC / (2 * sum(w * rowSums(!is.na(x)))))
+    testthat::expect_equal(m$ic$loglike, ll, tolerance=1e-10)
+    testthat::expect_equal(m$deviance, -2 * ll, tolerance=1e-10)
+    testthat::expect_equal(m$person[[grep("^EAP", names(m$person))[1]]], eap, tolerance=1e-9)
+    testthat::expect_equal(m$person[[grep("^SD.EAP", names(m$person))[1]]], sd, tolerance=1e-9)
+    testthat::expect_equal(m$ic$n, sum(rowSums(!is.na(x)) > 0))
+    testthat::expect_equal(m$ic$AIC, -2 * ll + 2 * m$ic$np)
+    testthat::expect_equal(m$ic$aBIC, -2 * ll + log((m$ic$n + 2) / 24) * m$ic$np)
+    testthat::expect_equal(m$ic$GHP, m$ic$AIC / (2 * sum(w * rowSums(!is.na(x)))))
     if (!is.null(m$post)) {
-        expect_equal(m$post, posterior, ignore_attr=TRUE, tolerance=1e-9)
-        expect_equal(unname(m$itemweight), crossprod(posterior, w * !is.na(x)),
+        testthat::expect_equal(m$post, posterior, ignore_attr=TRUE, tolerance=1e-9)
+        testthat::expect_equal(unname(m$itemweight), crossprod(posterior, w * !is.na(x)),
                      ignore_attr=TRUE, tolerance=1e-9)
-        expect_equal(unname(m$deviance.history[m$selected_iteration, 2]),
+        testthat::expect_equal(unname(m$deviance.history[m$selected_iteration, 2]),
                      -2 * m$ic$logpost, ignore_attr=TRUE, tolerance=1e-9)
     }
 }

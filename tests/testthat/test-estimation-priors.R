@@ -35,8 +35,8 @@ test_that("prior mode restores an unkeyed internal gap after import", {
                     C=sample(0:2, 150, TRUE), D=sample(0:2, 150, TRUE))
     d <- irtc_read(x, verbose=FALSE)
     for (model in c("PCM", "GPCM")) {
-        m <- suppressWarnings(irtc(d, model=model, rare_categories="prior",
-                                   control=list(maxiter=3), verbose=FALSE))
+        expect_warning(m <- irtc(d, model=model, rare_categories="prior",
+                                  control=list(maxiter=3), verbose=FALSE), "W425")
         expect_equal(m$resp[, 1], x$A)
         expect_true(m$usability$rare_categories$prior_dominated[1])
         if (model == "PCM") {
