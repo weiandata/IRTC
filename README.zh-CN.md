@@ -10,11 +10,11 @@ R 语言的项目反应理论（IRT）分析包：**从一张表格直接到一�
 
 市面上的 IRT 软件包默认你已经把数据整理成了干净的数值矩阵，也默认你能自己从模型对象里把结果抠出来。IRTC 把这一头一尾也做完了，同时完整保留底层的专业接口。
 
-> 用 `install.packages("IRTC")` 安装 CRAN 上的版本，当前版本见页首徽章。
+> `install.packages("IRTC")` 安装 CRAN 当前版本。运行 `packageVersion("IRTC")` 核实版本号。
 >
-> **1.1.2 是正确性修正版。** 它修正了流式拟合统计量、GPCM 个人满分、
-> 多维题目参数表和答案键计分。混合题型 GPCM 由 grid 引擎拟合。
-> 升级和复核旧结果的说明见 [NEWS.md](NEWS.md)。
+> **升级到 1.1.3 时**，请用 `irtc_audit_scoring()` 排查旧分析，包括在 1.1.2 中计分的结果。
+> 对照原始作答核实按位置传入的答案键和未出现的选项。等值前请重新导出 PCM、GPCM 分步难度。
+> 需要重新拟合的情形见 [NEWS.md](NEWS.md)。
 
 ## 实际效果
 
@@ -118,7 +118,7 @@ if (chk$ok) {
 
 ## 文档
 
-- [中文使用手册](docs/manuals/IRTC手册-中文-V1.1.2.md) —
+- [中文使用手册](docs/manuals/IRTC手册-中文-V1.1.3.md) —
   [English manual](docs/manuals/IRTC-Manual-English.md)
 - 在 R 里：`?irtc`、`?irtc.mml`、`help(package = "IRTC")`
 - [文档索引](docs/README.md)

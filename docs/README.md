@@ -6,14 +6,15 @@ Start here. The manuals are written for people using IRTC, not for people
 developing it.
 
 - [IRTC Manual (English)](manuals/IRTC-Manual-English.md)
-- [IRTC 使用手册（中文）](manuals/IRTC手册-中文-V1.1.2.md) —
-  [designed PDF edition](manuals/IRTC使用手册_中文_V1.1.2.pdf)
+- [IRTC 使用手册（中文）](manuals/IRTC手册-中文-V1.1.3.md) —
+  [designed PDF edition](manuals/IRTC使用手册_中文_V1.1.3.pdf)
   (rebuild with `scripts/build-manual-pdf.sh`)
 
 Inside R, every function has standard help: `?irtc`, `?irtc.mml`,
 `help(package = "IRTC")`.
 
 Earlier editions are kept for reference: the
+[1.1.2](manuals/IRTC手册-中文-V1.1.2.md),
 [1.1.1](manuals/IRTC手册-中文-V1.1.1.md),
 [1.1.0](manuals/IRTC手册-中文-V1.1.0.md) and
 [0.1.0](manuals/IRTC手册-中文-V0.1.0.md) Chinese manuals.

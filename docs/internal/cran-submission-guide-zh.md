@@ -2,9 +2,8 @@
 
 > 本指南面向第一次向 CRAN 提交 R 包的作者，覆盖从准备、检查、构建、提交到收到结果后处理的**完整流程**，并列出 IRTC 的包级合规检查要求。
 >
-> 当前状态：**IRTC 1.1.2 正在准备提交，CRAN 当前发布 1.1.1**。
-> 本次候选包含流式结果与收敛控制修复。上传前按下文检查最终源码包，
-> 并取得同一源码包的 win-builder R-devel 结果与合并后的 CI 结果。
+> 1.1.3 的[核验与提交记录](https://github.com/weiandata/IRTC/issues/29)以 1.1.2 为上一个 CRAN 版本。
+> 本地检查、win-builder R-devel 和正式提交须使用同一份源码包。
 >
 > 更新提交与首次提交的差别（见下文“更新提交要点”）：不再有 “New submission” NOTE，
 > 但需要在 `cran-comments.md` 里说明本次改了什么、是否破坏向后兼容、以及下游依赖
@@ -22,7 +21,7 @@
 
 ## 0. 一句话流程
 
-> 改好 `DESCRIPTION` → `R CMD build` 生成 `.tar.gz` → `R CMD check --as-cran` 干净 → 在多平台跑一遍检查 → 写 `cran-comments.md` → 用 `devtools::submit_cran()` 或网页表单提交 → 回邮件确认 → 等 CRAN 人工/自动反馈 → 通过或按意见修改重投。
+> 构建候选包 → 本地完整检查 → 核实 CI 和 win-builder R-devel → 写提交说明 → 核对 SHA-256 和队列 → 上传该源码包 → 维护者确认邮件 → 等待 CRAN 审核 → 检查上架版本与安装结果。
 
 ---
 
@@ -67,7 +66,7 @@ install.packages(c("devtools", "rhub", "spelling", "urlchecker"))
 # Windows 还需 Rtools；macOS 需 Xcode 命令行工具 (xcode-select --install)
 ```
 
-确认本机能编译（IRTC 含 C++）：`R CMD build` 不报编译错误即可。
+IRTC 含 C++。请通过源码安装和加载测试核实编译环境。单独构建源码包不会验证编译。
 
 ---
 
@@ -76,31 +75,19 @@ install.packages(c("devtools", "rhub", "spelling", "urlchecker"))
 **包本身就在仓库根目录**（`DESCRIPTION` 与 `.git` 同级），没有 `IRTC/` 子目录。
 
 ```bash
-cd "<repo-root>"
-
-# 3.1 清理旧产物
-find src -name '*.o' -delete; find src -name '*.so' -delete
-rm -rf IRTC.Rcheck IRTC_*.tar.gz
-
-# 3.2 构建源码包
-R CMD build .
-#   -> 生成 IRTC_<版本>.tar.gz
-
-# 3.3 以 CRAN 标准检查
-R CMD check IRTC_<版本>.tar.gz --as-cran
+# 在已复核的提交上建立独立目录，保留之前的构建结果。
+work="$(mktemp -d)"
+mkdir "$work/IRTC"
+git archive --format=tar HEAD | tar -x -C "$work/IRTC"
+cd "$work/IRTC"
+Rscript --vanilla scripts/verify-release-1.1.3.R
+shasum -a 256 ../IRTC_1.1.3.tar.gz
 ```
 
-> **生成正式提交产物时**，建议从干净的 git 导出再构建，确保 tar.gz 与仓库状态
-> 逐字节对应、不夹带本地未跟踪文件：
->
-> ```bash
-> git archive --format=tar HEAD | tar -x -C /tmp/irtc-src
-> R CMD build /tmp/irtc-src
-> ```
+完整流程会保留检查目录和参考手册。对同一个源码包单独复检时，可运行
+`R CMD check --as-cran ../IRTC_1.1.3.tar.gz`。如果更换了源码包，请重新完成各项检查。
 
-**期望结果**：仅 `1 NOTE`（`New submission` + DESCRIPTION 拼写误报，见第 8 节）。
-
-> 任何 `ERROR` / `WARNING` 都必须清零才能提交。
+**更新包的目标为 0 ERROR、0 WARNING、0 NOTE。** 核实每条提示的原因。首次提交提示不适用于更新包。
 
 也可用 devtools（等价、更友好）：
 
@@ -120,13 +107,9 @@ CRAN 在多个系统上编译你的包，本机过了不代表别的平台过。
 > R release，结构上就测不到这类失败。**提交前必须跑一次 win-builder R-devel。**
 > 详见 [实战记录](cran-submission-1.1.1-zh.md)。
 
-用 R-hub v2（基于 GitHub Actions）或 win-builder：
+到 <https://win-builder.r-project.org/upload.aspx> 的 R-devel 栏上传已通过本地检查的源码包。记录文件名、SHA-256 和上传时间。等待维护者收到的结果链接，核实版本、完整日志和检测报告。Linux R-devel 检查可以提供补充证据。下列命令用于其他辅助检查。
 
 ```r
-# 4.1 win-builder（最常用，免费，查 Windows 上的 R-devel 和 R-release）
-devtools::check_win_devel(".")     # 结果邮件发到 maintainer 邮箱
-devtools::check_win_release(".")
-
 # 4.2 R-hub v2（多平台；需要包在 GitHub 仓库里）
 rhub::rhub_setup()      # 一次性：在你的 GitHub 仓库配置 workflow
 rhub::rhub_check()      # 选 linux / macos / windows 等平台
@@ -141,67 +124,22 @@ spelling::spell_check_package(".")   # 专有名词加入 inst/WORDLIST
 
 ## 5. 写 `cran-comments.md`
 
-在仓库根目录放一个 `cran-comments.md`（本仓库已有），告诉 CRAN 你测了什么、如何解释 NOTE、以及差异化说明。模板：
-
-```markdown
-## R CMD check results
-0 errors | 0 warnings | 1 note
-
-* This is a new submission.
-
-## Test environments
-* local macOS (aarch64), R 4.6.0
-* win-builder (R-devel and R-release)
-* R-hub: linux, macos, windows
-
-## Ownership and licensing
-Copyright in IRTC is held by WEIAN DATA TECH (Beijing) Co., Ltd. The package is
-distributed under GPL (>= 2). Ownership and external runtime dependency
-boundaries are recorded in DESCRIPTION and inst/COPYRIGHTS. MASS is imported;
-mvtnorm and sfsmisc are used conditionally from Suggests. Their source code is
-not bundled in IRTC.
-
-Maintainer: Kunxiang Ma <makunxiang@weiandata.com>
-Company contact: contact@weiandata.com
-
-## Downstream dependencies
-There are currently no downstream dependencies (new package).
-```
-
-> `cran-comments.md` 不会进入安装包（`.Rbuildignore` 已/应忽略它），只在提交时供审稿人参考。
-
-把它加入 `.Rbuildignore`：
-
-```
-^cran-comments\.md$
-```
+记录本次修正的影响、兼容性、需要重新计分或拟合的情形、反向依赖检查、实际使用的系统与 R 版本、错误警告提示数量及解释。核对本次检查日志后再填写。更新包不能沿用首次提交的说明。
 
 ---
 
 ## 6. 提交
 
-### 方式一（推荐）：devtools 自动提交
-```r
-devtools::release(".")
-# 会：再跑一次 check -> 显示一系列确认问题 -> 自动上传到 CRAN 提交表单 ->
-#     触发确认邮件。按提示逐项确认 yes。
-```
-或更底层：
-```r
-devtools::submit_cran(".")
-```
-
-### 方式二：网页表单（手动）
-1. 打开 <https://cran.r-project.org/submit.html>
-2. 填写包名、版本、维护者姓名与邮箱
-3. 上传 `IRTC_<版本>.tar.gz`
-4. 提交后，CRAN 立即给维护者邮箱发一封**确认链接**邮件——**必须点击确认**，否则提交作废。
+1. 确认维护者已批准发布，主分支和发布 PR 检查均成功，win-builder R-devel 结果可核实。核对 CRAN 在架版本、提交队列、维护者邮箱以及提交入口是否开放。
+2. 在 <https://cran.r-project.org/submit.html> 选择已核对校验值的 `IRTC_1.1.3.tar.gz`，填写维护者信息与提交说明。会重新构建源码包的命令只用于预演。
+3. 核对提交页面的元数据和声明后提交一次，保存回执。若上传响应不确定，请先查队列与邮件，避免重复提交。
+4. 由维护者本人通过邮件确认。收到回执不代表上架。待 CRAN 接受后，再核对版本、源码包和安装情况。
 
 ---
 
 ## 7. 提交之后会发生什么
 
-1. **确认邮件**：立刻到达，点链接确认。
+1. **确认邮件**：维护者收到后核实包名、版本和来源，再亲自确认。
 2. **自动 incoming 检查**：CRAN 机器人在 Windows/Linux 上重新 `--as-cran` 检查。
    - 全过 → 进入 `newbies` 人工队列（首次提交一定走人工）。
 3. **人工审稿**：志愿者审查。常见反馈：
@@ -211,7 +149,7 @@ devtools::submit_cran(".")
    - 可能要求进一步说明包的非平凡功能、许可证或依赖边界。
 4. **结果**：
    - **通过** → 几天内出现在 CRAN，自动多平台构建二进制包。
-   - **要求修改** → 按邮件意见改，**提升版本号**（如 1.1.0 → 1.1.1；1.1.0 被退回后即照此处理），重跑检查，重新提交，并在 `cran-comments.md` 里写 “Resubmission” 及本次改了什么。
+   - **要求修改** → 按邮件意见修改并确定版本号，重跑检查，重新提交，并在 `cran-comments.md` 里写 “Resubmission” 及本次改了什么。
 
 ---
 
@@ -263,14 +201,8 @@ Methodology follows Adams, Wilson and Wang (1997) <doi:10.1177/0146621697211001>
 ## 附录 C：关键命令速查
 
 ```bash
-# 构建 + 检查
-R CMD build .
-R CMD check IRTC_<版本>.tar.gz --as-cran
-
-# devtools 一条龙
-Rscript -e 'devtools::check(".", args="--as-cran")'
-Rscript -e 'devtools::check_win_devel(".")'
-Rscript -e 'devtools::release(".")'
+Rscript --vanilla scripts/verify-release-1.1.3.R
+shasum -a 256 ../IRTC_1.1.3.tar.gz
 ```
 
 ---
@@ -287,9 +219,7 @@ Rscript -e 'devtools::release(".")'
 
 3. **`cran-comments.md` 要写清三件事**：
    - 本版改了什么（一两句话，指向 `NEWS.md`）；
-   - **是否破坏向后兼容**。IRTC 1.1.2 没有破坏：函数签名只增不改，新增参数
-     全部有默认值，结构版本只增列。但**报告出来的数值有变化**（修正了错误的
-     对数似然、加权口径的统计量），这一点要主动说明，不要让 CRAN 或用户自己发现。
+   - **兼容性与迁移**。1.1.3 修正了部分计分、分步难度和估计结果，应说明需要重新分析的情况。原生函数仅接受注册符号。
    - **下游依赖（reverse dependencies）的检查结果**。用
      `tools::check_packages_in_dir()` 或 `revdepcheck::revdep_check()` 跑一遍；
      若目前没有下游包，写明 “no reverse dependencies”。
@@ -298,12 +228,12 @@ Rscript -e 'devtools::release(".")'
    LaTeX 错误就是被这个参数遮住的。确认输出里有
    `checking PDF version of manual ... OK`。
 
-   直接跑 `Rscript scripts/verify-release-1.1.2.R` 即可：这个脚本把上述检查
+   直接跑 `Rscript scripts/verify-release-1.1.3.R` 即可：这个脚本把上述检查
    全部串成一道关卡，任何一项不达标都会停下来。它不会传 `--no-manual`，并且
    会断言生成的手册中不含 CJK 字符——也就是 1.1.0 栽的那个跟头。
 
 5. **win-builder R-devel 仍是必做项**，理由同上文：1.1.0 的测试失败只在 r-devel
    上复现。
 
-6. 提交后如果 CRAN 要求修改，**再次提升版本号**（如 1.1.2 → 1.1.3），并在
+6. 如需重新提交，按 CRAN 的反馈决定版本和说明。请在
    `cran-comments.md` 顶部写 “Resubmission” 及本次改动。

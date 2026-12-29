@@ -53,7 +53,7 @@
   \node[draw=IRTCgold, line width=0.9pt, rounded corners=3pt,
         inner xsep=13pt, inner ysep=7pt, text=white,
         font=\LightFont\fontsize{11.5}{14}\selectfont]
-    {V1.1.2 \ \ 正确性修正版 \ \ · \ \ 已发布于 CRAN};
+    {V1.1.3 \ \ 正确性修正版 \ \ · \ \ 计分与估计复核};
 \end{tikzpicture}
 
 \vfill
@@ -67,7 +67,7 @@
 \vspace{0.75cm}
 {\LightFont\fontsize{10.5}{16}\selectfont\color{white}%
  著作权人：惟安数据科技（北京）有限公司\par
- 软件版本 1.1.2（2026-08-27）\quad · \quad 手册发布 2026 年 8 月\par}
+ 软件版本 1.1.3（2026-12-29）\quad · \quad 手册发布 2026 年 12 月\par}
 \vspace{0.9cm}
 {\LatinDisplay\fontsize{11}{14}\selectfont\color{IRTCgoldsoft}%
  \IRTColdtexttt{install.packages("IRTC")}\par}
@@ -83,13 +83,13 @@
 {\fontsize{10.5}{18}\selectfont\color{IRTCink}
 \begin{tabular}{@{}p{3.2cm}@{}p{11.5cm}@{}}
 \textbf{手册名称} & IRTC 使用手册（中文 · 零基础完整版）\\
-\textbf{对应软件} & IRTC 1.1.2，发布日期 2026-08-27\\
+\textbf{对应软件} & IRTC 1.1.3，版本日期 2026-12-29\\
 \textbf{发行渠道} & CRAN（\IRTColdtexttt{install.packages("IRTC")}）；源码仓库 GitHub \mbox{weiandata/IRTC}\\
 \textbf{制作与维护} & 马崑翔（Kunxiang Ma），makunxiang@weiandata.com\\
 \textbf{著作权人} & 惟安数据科技（北京）有限公司，contact@weiandata.com\\
 \textbf{软件许可} & GPL (>= 2)；详见软件包内 LICENSE 与 \IRTColdtexttt{inst/COPYRIGHTS}\\
 \textbf{方法依据} & Adams, Wilson \& Wang (1997), \emph{Applied Psychological Measurement}\\
-\textbf{手册版本} & V1.1.2，2026 年 8 月\\
+\textbf{手册版本} & V1.1.3，2026 年 12 月\\
 \end{tabular}\par}
 
 \vspace{1.0cm}
@@ -97,11 +97,7 @@
   arc=2pt, left=13pt, right=13pt, top=10pt, bottom=10pt,
   borderline west={2.8pt}{0pt}{IRTCgold}]
 {\fontsize{10}{16}\selectfont\color{IRTCink}
-\textbf{关于版本一致性}\quad 本手册与 IRTC 1.1.2 逐条核对。\textbf{1.1.2 是正确性修正版}：
-其中三处修正涉及 1.1.1 及更早版本中会静默产生错误结果的输出——多维流式引擎报告的
-对数似然与信息准则、多维模型的题目参数表，以及答案键实际作用的选项。若你用早期版本
-做过分析，请先读附录 D。若手册与包内帮助页（\IRTColdtexttt{?irtc}、
-\IRTColdtexttt{?irtc.mml}）出现不一致，以帮助页为准。}
+\textbf{关于版本一致性}\quad 本手册对应 IRTC 1.1.3。若之前按题目顺序传入答案键，或某个选项在原始作答中没有出现，请先按第 3.6 节核对旧分析。多级题的分步难度、带先验或回归的模型和跨引擎比较也要复核。附录 D 列出了需要重新计分、拟合或导出的情形。完整参数说明见包内帮助页。}
 \end{tcolorbox}
 
 \vfill
@@ -143,16 +139,12 @@
 遇到报错查第 8 章，忘了名词查第 9 章，找函数用法查第 14 章。
 每章末尾都有「本章你应该掌握的」小结，用来确认自己有没有读懂。
 
-\textbf{关于这一版。}\quad IRTC 已通过 CRAN 审核并正式上架，
-在 R 中运行 \IRTColdtexttt{install.\allowbreak{}packages("IRTC")} 即可安装。
-1.1.2 是一次正确性修正版：它源于一次真实的全国性调查分析，以及随后用原始数据文件
-做的全量验证，共修正 15 处缺陷，其中三处会静默产生错误结果。题目参数与个人能力估计
-不变，变的是此前算错的那些输出。升级须知见附录 D。
+\textbf{关于这一版。}\quad 在 R 中运行 \IRTColdtexttt{install.\allowbreak{}packages("IRTC")} 可安装 CRAN 当前提供的版本。请用 \IRTColdtexttt{packageVersion("IRTC")} 核对版本。本版修正了部分分析的计分、模型估计和输出，也减少了多维分析中的内存占用。复用旧结果前，请先阅读附录 D。
 
 \vspace{0.7cm}
 {\color{IRTCgold}\rule{2.6cm}{1.2pt}}\par
 \vspace{0.35cm}
 {\HeadFont\fontsize{12}{17}\selectfont\color{IRTCink}马崑翔}\par
 {\LightFont\fontsize{10}{15}\selectfont\color{IRTCslate}%
- IRTC 制作人 / 维护人 \quad · \quad 惟安数据科技（北京）有限公司 \quad · \quad 2026 年 8 月}\par
+ IRTC 制作人 / 维护人 \quad · \quad 惟安数据科技（北京）有限公司 \quad · \quad 2026 年 12 月}\par
 \clearpage
